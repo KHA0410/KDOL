@@ -1021,6 +1021,77 @@ input[type="range"]::-webkit-slider-thumb {
 }
 .kdol-camera-group-count { margin-left: 0.5rem; color: #64748b; font-size: 0.6875rem; font-weight: 400; white-space: nowrap; }
 
+/* Internet Leased Line: cấu hình và báo giá, bảng giá công bố trước/sau VAT. */
+.kdol-leased { container: leased-line / inline-size; }
+.kdol-leased-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.kdol-leased-heading > .kdol-copy-button { flex: 0 0 auto; white-space: nowrap; }
+.kdol-leased-meta { color: #64748b; font-size: 0.875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.kdol-leased-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1rem; }
+.kdol-leased-config { display: flex; flex-direction: column; gap: 1rem; min-width: 0; padding: 1rem; border: 1px solid var(--kdol-color-border); border-radius: var(--kdol-radius-control); }
+.kdol-leased-label { margin-bottom: 0.5rem; color: #334155; font-size: 0.875rem; font-weight: 600; }
+.kdol-leased-choices { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.kdol-leased-choices .kdol-choice { min-height: 2.5rem; }
+.kdol-leased-period-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.kdol-leased-period-heading .kdol-leased-label { margin-bottom: 0; }
+.kdol-leased-period-value { min-width: 4.5rem; padding: 0.1875rem 0.5rem; border-radius: var(--kdol-radius-md); background: var(--kdol-color-primary-light); color: var(--kdol-color-primary); font-size: 0.875rem; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
+.kdol-leased-period-slider { display: block; width: 100%; height: 2.75rem; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.kdol-leased-period-slider::-webkit-slider-runnable-track { height: 0.375rem; border-radius: var(--kdol-radius-lg); background: linear-gradient(to right, var(--kdol-color-primary) 0%, var(--kdol-color-primary) var(--kdol-period-fill, 0%), var(--kdol-color-border) var(--kdol-period-fill, 0%), var(--kdol-color-border) 100%); }
+input.kdol-leased-period-slider::-webkit-slider-thumb { width: 1.375rem; height: 1.375rem; margin-top: -0.5rem; border: 3px solid var(--kdol-color-surface); box-shadow: 0 0 0 1px var(--kdol-color-primary), var(--kdol-shadow-sm); }
+.kdol-leased-period-slider::-moz-range-track { height: 0.375rem; border-radius: var(--kdol-radius-lg); background: var(--kdol-color-border); }
+.kdol-leased-period-slider::-moz-range-progress { height: 0.375rem; border-radius: var(--kdol-radius-lg); background: var(--kdol-color-primary); }
+.kdol-leased-period-slider::-moz-range-thumb { width: 1rem; height: 1rem; border: 3px solid var(--kdol-color-surface); border-radius: 50%; background: var(--kdol-color-primary); box-shadow: 0 0 0 1px var(--kdol-color-primary), var(--kdol-shadow-sm); }
+.kdol-leased-period-slider:focus-visible { outline: 2px solid var(--kdol-color-primary); outline-offset: 2px; border-radius: var(--kdol-radius-md); }
+.kdol-leased-period-scale { display: flex; justify-content: space-between; color: #64748b; font-size: 0.875rem; }
+.kdol-leased-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.75rem; }
+.kdol-leased-field { display: flex; flex-direction: column; gap: 0.375rem; min-width: 0; color: #334155; font-size: 0.875rem; font-weight: 600; }
+.kdol-leased-field .kdol-select { width: 100%; min-width: 0; min-height: 2.75rem; font-weight: 400; }
+.kdol-leased-included { padding: 0.625rem 0.75rem; border-radius: var(--kdol-radius-lg); background: var(--kdol-color-primary-light); color: var(--kdol-color-primary); font-size: 0.875rem; }
+.kdol-leased-extra { padding-top: 0.75rem; border-top: 1px solid var(--kdol-color-border); }
+.kdol-leased-extra summary { color: var(--kdol-color-primary); font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+.kdol-leased-extra summary span { font-weight: 400; }
+.kdol-leased-quote { min-width: 0; padding: 1rem; border: 1px solid var(--kdol-color-border-light); border-radius: var(--kdol-radius-control); background: var(--kdol-color-surface-muted); }
+.kdol-leased-quote h3 { margin-bottom: 0.5rem; color: var(--kdol-color-primary); font-size: 1.125rem; font-weight: 700; }
+.kdol-leased-breakdown > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.375rem 1rem; padding: 0.625rem 0; font-size: 0.875rem; }
+.kdol-leased-breakdown dt { color: #475569; }
+.kdol-leased-breakdown dd { margin-left: auto; color: #1e293b; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.kdol-leased-breakdown small { display: block; color: #64748b; font-size: 0.875rem; font-weight: 400; }
+.kdol-leased-vat-pair { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem 1rem; }
+.kdol-leased-vat-pair > span { display: block; text-align: right; }
+.kdol-leased-vat-pair > span:last-child { color: var(--kdol-color-primary); }
+.kdol-leased-vat-pair small { display: block; color: #64748b; font-size: 0.875rem; font-weight: 400; }
+.kdol-leased-ip-rates > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1rem; margin-top: 0.875rem; font-size: 0.875rem; }
+.kdol-leased-ip-rates dt { color: #475569; }
+.kdol-leased-ip-rates dt small { display: block; color: #64748b; font-size: 0.875rem; }
+.kdol-leased-ip-rates dd { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kdol-leased-subtotal { border-top: 1px solid var(--kdol-color-border); }
+.kdol-leased-total { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; padding: 0.875rem 0; border-top: 1px solid var(--kdol-color-border-light); color: var(--kdol-color-primary); }
+.kdol-leased-total > span { font-size: 0.875rem; font-weight: 600; }
+.kdol-leased-total small { display: block; color: #64748b; font-size: 0.875rem; font-weight: 400; }
+.kdol-leased-total strong { font-size: 1.375rem; font-variant-numeric: tabular-nums; }
+.kdol-leased-copy { width: 100%; margin-top: 1rem; }
+.kdol-leased-copy:disabled { opacity: 0.5; cursor: not-allowed; }
+.kdol-leased-error { padding: 0.75rem 0; color: var(--kdol-color-danger); font-size: 0.875rem; }
+.kdol-leased-reference { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--kdol-color-border); }
+.kdol-leased-reference > summary { margin-bottom: 0.75rem; color: var(--kdol-color-primary); font-size: 1rem; font-weight: 700; cursor: pointer; }
+.kdol-leased-table-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; font-size: 0.875rem; }
+.kdol-leased-table-tools .kdol-select { width: min(100%, 15rem); }
+.kdol-leased-table-wrap { max-height: 28rem; overflow: auto; }
+.kdol-leased-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.875rem; font-variant-numeric: tabular-nums; text-align: right; }
+.kdol-leased-table th,
+.kdol-leased-table td { padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--kdol-color-border); white-space: nowrap; }
+.kdol-leased-table thead th { background: var(--kdol-color-primary-light); color: var(--kdol-color-primary); font-weight: 600; text-align: center; }
+.kdol-leased-table tbody th { color: #334155; text-align: left; }
+.kdol-leased-table tbody tr:hover { background: var(--kdol-color-surface-muted); }
+.kdol-leased-table-price { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
+.kdol-leased-select { min-height: 2rem; padding: 0.25rem 0.5rem; border: 1px solid var(--kdol-color-border-light); border-radius: var(--kdol-radius-md); background: var(--kdol-color-surface); color: var(--kdol-color-primary); font-size: 0.875rem; cursor: pointer; }
+.kdol-leased-select:hover { background: var(--kdol-color-primary-light); }
+.kdol-leased-empty { color: #64748b; text-align: center; }
+.kdol-leased-policy { margin-bottom: 0.75rem; padding-left: 1.25rem; color: #475569; font-size: 0.875rem; line-height: 1.6; list-style: disc; }
+.kdol-leased-policy li + li { margin-top: 0.5rem; }
+@container leased-line (min-width: 52rem) {
+    .kdol-leased-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
 /* Tương tác: phản hồi ngắn, chỉ chuyển màu hoặc hiệu ứng không đổi bố cục. */
 .kdol-detail {
     min-width: 0;

@@ -32,10 +32,12 @@
     <script src="internet-data.js?v=20261120-1"></script>
     <script src="internet-comparison-data.js?v=20261119-1"></script>
     <script src="internet-business-data.js?v=20261117-4"></script>
+    <script src="leased-line-data.js?v=20261120-1"></script>
+    <script src="leased-line-pricing.js?v=20261123-2"></script>
     <script src="fiber-renewal-data.js?v=20261118-3"></script>
     <script src="address-regions.js?v=20261118-2"></script>
     <script src="address-search.js?v=20261118-4"></script>
-    <link rel="stylesheet" href="styles.css?v=20261120-8">
+    <link rel="stylesheet" href="styles.css?v=20261123-2">
 </head>
 <body class="bg-gray-100 h-screen flex flex-col font-sans">
     <div id="app" v-cloak class="flex flex-col h-full overflow-hidden" @click="dismissCalculatorPrice">
@@ -180,7 +182,7 @@
             <p class="text-gray-500 font-medium">Đang tải dữ liệu từ máy chủ...</p>
         </div>
 
-        <div v-else class="flex-1 flex flex-col md:flex-row overflow-hidden" :class="{ 'kdol-layout--wide': ['internet', 'mytv', 'mesh', 'camera', 'stb'].includes(activeService?.id) }">
+        <div v-else class="flex-1 flex flex-col md:flex-row overflow-hidden" :class="{ 'kdol-layout--wide': ['internet', 'leased-line', 'mytv', 'mesh', 'camera', 'stb'].includes(activeService?.id) }">
             <!-- Cột 1: Danh mục -->
             <div class="kdol-sidebar w-full md:w-1/4 bg-white border-b md:border-b-0 md:border-r border-gray-200 flex flex-col flex-shrink-0">
                 <div class="p-2 md:p-3 bg-gray-50 border-b font-semibold text-gray-700 uppercase text-xs hidden md:block">Danh mục Dịch vụ</div>
@@ -1481,6 +1483,153 @@
                 </section>
 
                 <!-- 5. DỊCH VỤ INTERNET CÁP QUANG -->
+                <section v-else-if="activeService?.id === 'leased-line' && leasedLineCatalog" class="kdol-leased" aria-labelledby="leased-line-title">
+                    <div class="kdol-leased-heading">
+                        <div>
+                            <h2 id="leased-line-title" class="kdol-service-title">Internet Leased Line</h2>
+                            <p class="kdol-leased-meta">Giá công bố · {{ leasedLineCatalog.document }} · Áp dụng từ 01/09/2023</p>
+                        </div>
+                        <button type="button" class="kdol-copy-button" @click="resetLeasedLineOptions">Đặt lại</button>
+                    </div>
+                    <div class="kdol-leased-layout">
+                        <div class="kdol-leased-config">
+                            <fieldset>
+                                <legend class="kdol-leased-label">Loại kết nối</legend>
+                                <div class="kdol-leased-choices">
+                                    <button v-for="mode in [{ id: 'international', label: 'Quốc tế' }, { id: 'domestic', label: 'Trong nước' }, { id: 'combined', label: 'Quốc tế + Trong nước' }]" :key="mode.id" type="button" class="kdol-choice" :class="leasedLineOptions.mode === mode.id ? 'bg-vnpt-blue text-white' : 'bg-gray-100 text-gray-600'" :aria-pressed="leasedLineOptions.mode === mode.id" @click="leasedLineOptions.mode = mode.id">{{ mode.label }}</button>
+                                </div>
+                            </fieldset>
+                            <div class="kdol-leased-fields">
+                                <label v-if="leasedLineOptions.mode !== 'domestic'" class="kdol-leased-field" for="leased-line-international">Quốc tế (Mbps)
+                                    <input id="leased-line-international" v-model.number="leasedLineOptions.internationalMbps" type="number" min="1" step="any" inputmode="decimal" list="leased-line-speeds" class="kdol-select">
+                                </label>
+                                <label v-if="leasedLineOptions.mode !== 'international'" class="kdol-leased-field" for="leased-line-domestic">Trong nước (Mbps)
+                                    <input id="leased-line-domestic" v-model.number="leasedLineOptions.domesticMbps" type="number" min="1" step="any" inputmode="decimal" list="leased-line-speeds" class="kdol-select">
+                                </label>
+                                <datalist id="leased-line-speeds"><option v-for="plan in leasedLineCatalog.plans" :key="plan.speedMbps" :value="plan.speedMbps">{{ plan.speedMbps }} Mbps</option></datalist>
+                            </div>
+                            <fieldset>
+                                <legend class="kdol-leased-label">Hình thức thuê</legend>
+                                <div class="kdol-leased-choices">
+                                    <button v-for="billing in [{ id: 'monthly', label: 'Theo tháng' }, { id: 'short', label: 'Thuê ngắn ngày' }]" :key="billing.id" type="button" class="kdol-choice" :class="leasedLineOptions.billingMode === billing.id ? 'bg-vnpt-blue text-white' : 'bg-gray-100 text-gray-600'" :aria-pressed="leasedLineOptions.billingMode === billing.id" @click="leasedLineOptions.billingMode = billing.id">{{ billing.label }}</button>
+                                </div>
+                            </fieldset>
+                            <div v-if="leasedLineOptions.billingMode === 'short'">
+                                <div class="kdol-leased-fields">
+                                    <label class="kdol-leased-field" for="leased-line-start">Ngày bắt đầu
+                                        <input id="leased-line-start" v-model="leasedLineOptions.startDate" type="date" class="kdol-select" aria-label="Ngày bắt đầu thuê" aria-describedby="leased-line-date-help">
+                                    </label>
+                                    <label class="kdol-leased-field" for="leased-line-end">Ngày kết thúc
+                                        <input id="leased-line-end" v-model="leasedLineOptions.endDate" type="date" :min="leasedLineOptions.startDate || undefined" class="kdol-select" aria-label="Ngày kết thúc thuê" aria-describedby="leased-line-date-help">
+                                    </label>
+                                </div>
+                                <p id="leased-line-date-help" class="kdol-leased-meta mt-2">Tính cả ngày bắt đầu và ngày kết thúc.<template v-if="leasedLineShortPeriod.valid">&nbsp;<strong>{{ leasedLineShortPeriod.days }} ngày</strong> · {{ leasedLineShortPeriod.crossMonth ? 'Qua hai tháng, mẫu số bậc ngày 15 trở đi là 30.' : 'Tháng có ' + leasedLineShortPeriod.daysInMonth + ' ngày.' }}</template></p>
+                                <p class="kdol-leased-meta mt-2">Dùng giá công bố theo tháng, cộng dồn từng bậc ngày; không áp CKTM phân cấp.</p>
+                            </div>
+                            <div v-else class="kdol-leased-period-control">
+                                <div class="kdol-leased-period-heading">
+                                    <label for="leased-line-months" class="kdol-leased-label">Kỳ thanh toán</label>
+                                    <span class="kdol-leased-period-value" aria-hidden="true">{{ leasedLineOptions.months }} tháng</span>
+                                </div>
+                                <input id="leased-line-months" v-model.number="leasedLineOptions.months" type="range" min="1" max="12" step="1" class="kdol-leased-period-slider" :aria-valuetext="leasedLineOptions.months + ' tháng'" :style="{ '--kdol-period-fill': ((leasedLineOptions.months - 1) / 11 * 100) + '%' }">
+                                <div class="kdol-leased-period-scale" aria-hidden="true"><span>1 tháng</span><span>12 tháng</span></div>
+                                <p v-if="leasedLineIsDerivedPeriod" class="kdol-leased-meta mt-2">Kỳ {{ leasedLineTableMonths }} tháng quy đổi từ giá 1 tháng × {{ leasedLineTableMonths }}; tài liệu không có giá gói riêng cho kỳ này.</p>
+                            </div>
+                            <div v-if="leasedLineOptions.billingMode !== 'short'" class="kdol-leased-fields">
+                                <label class="kdol-leased-field" for="leased-line-commitment">Cam kết sử dụng
+                                    <select id="leased-line-commitment" v-model.number="leasedLineOptions.commitment" class="kdol-select" aria-label="Cam kết sử dụng"><option :value="0">Không cam kết</option><option v-for="months in [3, 6, 12]" :key="months" :value="months">{{ months }} tháng</option></select>
+                                </label>
+                            </div>
+                            <p v-if="leasedLineSetupIncluded" class="kdol-leased-included">Hòa mạng: đã bao gồm khi mua gói hoặc cam kết từ 3 tháng.</p>
+                            <label v-else class="kdol-leased-field" for="leased-line-setup">Phí hòa mạng · thu một lần
+                                <select id="leased-line-setup" v-model.number="leasedLineOptions.setupFee" class="kdol-select" aria-label="Phí hòa mạng" :aria-invalid="leasedLineOptions.setupFee === ''"><option value="" disabled>Chọn mức phí hòa mạng</option><option v-for="fee in leasedLineCatalog.setupFees" :key="fee" :value="fee">{{ formatPrice(fee) }} chưa VAT · {{ formatPrice(leasedLineWithVat(fee)) }} gồm VAT 10%</option></select>
+                            </label>
+                            <label class="kdol-leased-field" for="leased-line-included-ip">IP đi kèm · chọn một loại
+                                <select id="leased-line-included-ip" v-model="leasedLineOptions.includedIp" class="kdol-select" aria-label="IP đi kèm"><option value="ipv4">1 block 8 IPv4</option><option value="ipv6">1 subnet /56 IPv6</option></select>
+                            </label>
+                            <details v-if="leasedLineOptions.billingMode !== 'short'" class="kdol-leased-extra">
+                                <summary>IP mua thêm<span v-if="Number(leasedLineOptions.ipv4Blocks) || Number(leasedLineOptions.ipv6Subnets)"> · {{ leasedLineOptions.ipv4Blocks || 0 }} block IPv4, {{ leasedLineOptions.ipv6Subnets || 0 }} subnet IPv6</span></summary>
+                                <div class="kdol-leased-fields mt-3">
+                                    <label class="kdol-leased-field" for="leased-line-ipv4">Block 8 IPv4
+                                        <input id="leased-line-ipv4" v-model.number="leasedLineOptions.ipv4Blocks" type="number" min="0" step="1" inputmode="numeric" class="kdol-select">
+                                    </label>
+                                    <label class="kdol-leased-field" for="leased-line-ipv6">Subnet /56 IPv6
+                                        <input id="leased-line-ipv6" v-model.number="leasedLineOptions.ipv6Subnets" type="number" min="0" step="1" inputmode="numeric" class="kdol-select">
+                                    </label>
+                                </div>
+                                <dl class="kdol-leased-ip-rates">
+                                    <div v-for="rate in [{ label: 'IPv4 · 4 block đầu', amount: leasedLineCatalog.ipv4FirstBlockPrice }, { label: 'IPv4 · từ block thứ 5', amount: leasedLineCatalog.ipv4LaterBlockPrice }, { label: 'IPv6 · subnet /56', amount: leasedLineCatalog.ipv6SubnetPrice }]" :key="rate.label">
+                                        <dt>{{ rate.label }}<small>Đơn giá mỗi block/subnet/tháng</small></dt>
+                                        <dd class="kdol-leased-vat-pair"><span><small>Chưa VAT</small><price-amount :value="rate.amount">{{ formatPrice(rate.amount) }}</price-amount></span><span><small>Gồm VAT 10%</small><price-amount :value="leasedLineWithVat(rate.amount)">{{ formatPrice(leasedLineWithVat(rate.amount)) }}</price-amount></span></dd>
+                                    </div>
+                                </dl>
+                            </details>
+                            <p v-else class="kdol-leased-meta">IP đi kèm đã nằm trong gói. IP mua thêm cho kênh ngắn ngày báo riêng, chưa nằm trong tổng tiền bên dưới.</p>
+                        </div>
+                        <div class="kdol-leased-quote" aria-labelledby="leased-line-quote-title">
+                            <h3 id="leased-line-quote-title">Báo giá {{ leasedLineTermLabel }}</h3>
+                            <template v-if="leasedLineQuote.valid">
+                                <p v-if="leasedLineQuote.rental" class="kdol-leased-meta mb-2">{{ formatLeasedLineDate(leasedLineQuote.rental.startDate) }} – {{ formatLeasedLineDate(leasedLineQuote.rental.endDate) }} · tính cả hai ngày.</p>
+                                <dl class="kdol-leased-breakdown">
+                                    <div v-for="channel in leasedLineQuote.channels" :key="channel.kind">
+                                        <dt>{{ channel.label }} · {{ formatCalculatorNumber(channel.speed) }} Mbps<small>{{ leasedLineQuote.rental ? 'Cước ' + leasedLineQuote.rental.days + ' ngày · ' : '' }}{{ leasedLineMethodLabel(channel) }}</small></dt>
+                                        <dd class="kdol-leased-vat-pair"><span><small>Chưa VAT</small><price-amount :value="channel.amount">{{ formatPrice(channel.amount) }}</price-amount></span><span><small>Gồm VAT 10%</small><price-amount :value="leasedLineWithVat(channel.amount)">{{ formatPrice(leasedLineWithVat(channel.amount)) }}</price-amount></span></dd>
+                                    </div>
+                                    <div v-if="leasedLineQuote.ipv4Blocks"><dt>IPv4 mua thêm · {{ leasedLineQuote.ipv4Blocks }} block<small>Thành tiền {{ leasedLineQuote.months }} tháng</small></dt><dd class="kdol-leased-vat-pair"><span><small>Chưa VAT</small><price-amount :value="leasedLineQuote.ipv4Monthly * leasedLineQuote.months">{{ formatPrice(leasedLineQuote.ipv4Monthly * leasedLineQuote.months) }}</price-amount></span><span><small>Gồm VAT 10%</small><price-amount :value="leasedLineWithVat(leasedLineQuote.ipv4Monthly * leasedLineQuote.months)">{{ formatPrice(leasedLineWithVat(leasedLineQuote.ipv4Monthly * leasedLineQuote.months)) }}</price-amount></span></dd></div>
+                                    <div v-if="leasedLineQuote.ipv6Subnets"><dt>IPv6 mua thêm · {{ leasedLineQuote.ipv6Subnets }} subnet<small>Thành tiền {{ leasedLineQuote.months }} tháng</small></dt><dd class="kdol-leased-vat-pair"><span><small>Chưa VAT</small><price-amount :value="leasedLineQuote.ipv6Monthly * leasedLineQuote.months">{{ formatPrice(leasedLineQuote.ipv6Monthly * leasedLineQuote.months) }}</price-amount></span><span><small>Gồm VAT 10%</small><price-amount :value="leasedLineWithVat(leasedLineQuote.ipv6Monthly * leasedLineQuote.months)">{{ formatPrice(leasedLineWithVat(leasedLineQuote.ipv6Monthly * leasedLineQuote.months)) }}</price-amount></span></dd></div>
+                                    <div><dt>Hòa mạng · một lần</dt><dd v-if="leasedLineQuote.setupIncluded">Đã bao gồm</dd><dd v-else class="kdol-leased-vat-pair"><span><small>Chưa VAT</small><price-amount :value="leasedLineQuote.setupFee">{{ formatPrice(leasedLineQuote.setupFee) }}</price-amount></span><span><small>Gồm VAT 10%</small><price-amount :value="leasedLineWithVat(leasedLineQuote.setupFee)">{{ formatPrice(leasedLineWithVat(leasedLineQuote.setupFee)) }}</price-amount></span></dd></div>
+                                    <div class="kdol-leased-subtotal"><dt>Cộng trước VAT</dt><dd><price-amount :value="leasedLineQuote.subtotal">{{ formatPrice(leasedLineQuote.subtotal) }}</price-amount></dd></div>
+                                    <div><dt>VAT 10%</dt><dd><price-amount :value="leasedLineQuote.tax">{{ formatPrice(leasedLineQuote.tax) }}</price-amount></dd></div>
+                                </dl>
+                                <div class="kdol-leased-total" aria-live="polite" aria-atomic="true"><span>Tổng thanh toán<small>Đã gồm VAT 10%</small></span><strong><price-amount :value="leasedLineQuote.total">{{ formatPrice(leasedLineQuote.total) }}</price-amount></strong></div>
+                                <p class="kdol-leased-meta">Kèm {{ leasedLineQuote.includedIp === 'ipv4' ? '1 block 8 IPv4' : '1 subnet /56 IPv6' }}. {{ leasedLineQuote.commitment ? 'Cam kết ' + leasedLineQuote.commitment + ' tháng.' : 'Không cam kết thời gian sử dụng.' }}</p>
+                                <p v-if="leasedLineQuote.ipv4Blocks" class="kdol-leased-meta mt-2">IPv4 mua thêm cần khảo sát khả năng cung cấp trước khi chào bán.</p>
+                                <p v-if="leasedLineQuote.additionalIpSeparate" class="kdol-leased-meta mt-2">Tổng trên gồm cước kênh, hòa mạng và VAT 10%; IP mua thêm báo riêng.</p>
+                                <details v-if="leasedLineQuote.rental" class="kdol-leased-extra mt-3">
+                                    <summary>Chi tiết cước theo bậc ngày</summary>
+                                    <p class="kdol-leased-meta mt-2">Giá kênh tháng tham chiếu: {{ formatLeasedLineVatPair(leasedLineQuote.channelMonthlyTotal) }}. Các bậc dưới đây là cước kênh, chưa gồm hòa mạng.</p>
+                                    <dl class="kdol-leased-breakdown">
+                                        <div v-for="tier in leasedLineQuote.shortTiers" :key="tier.from">
+                                            <dt>Ngày {{ tier.from }}{{ tier.to > tier.from ? '–' + tier.to : '' }}<small>{{ tier.days }} ngày × 1/{{ tier.denominator }} giá tháng</small></dt>
+                                            <dd class="kdol-leased-vat-pair"><span><small>Chưa VAT</small><price-amount :value="tier.amount">{{ formatPrice(tier.amount) }}</price-amount></span><span><small>Gồm VAT 10%</small><price-amount :value="leasedLineWithVat(tier.amount)">{{ formatPrice(leasedLineWithVat(tier.amount)) }}</price-amount></span></dd>
+                                        </div>
+                                    </dl>
+                                </details>
+                            </template>
+                            <p v-else class="kdol-leased-error" role="status">{{ leasedLineQuote.error }}</p>
+                            <button type="button" class="kdol-primary-button kdol-leased-copy" :disabled="!leasedLineQuote.valid" @click="executeLeasedLineCopy">Sao chép báo giá</button>
+                        </div>
+                    </div>
+                    <details class="kdol-leased-reference" open>
+                        <summary>{{ leasedLineIsDerivedPeriod ? 'Bảng giá quy đổi' : 'Bảng giá công bố' }} · 30 mức tốc độ</summary>
+                        <div class="kdol-leased-table-tools"><label for="leased-line-search">Tìm tốc độ (Mbps)</label><input id="leased-line-search" v-model="leasedLineQuery" type="search" class="kdol-select" placeholder="Ví dụ: 100, 1.000" autocomplete="off"></div>
+                        <p class="kdol-leased-meta mb-2">Giá {{ leasedLineTableMonths }} tháng{{ leasedLineOptions.billingMode === 'short' ? ' tham chiếu để tính thuê ngắn ngày' : '' }}, chưa cộng IP mua thêm và hòa mạng. Bấm Chọn để đưa tốc độ vào báo giá.</p>
+                        <div class="kdol-table-wrap kdol-leased-table-wrap">
+                            <table class="kdol-leased-table"><caption class="sr-only">Giá Internet Leased Line kỳ {{ leasedLineTableMonths }} tháng, trước và sau VAT 10%</caption><thead><tr><th scope="col" rowspan="2">Mbps</th><th scope="colgroup" colspan="2">Trong nước</th><th scope="colgroup" colspan="2">Quốc tế</th></tr><tr><template v-for="kind in ['domestic', 'international']" :key="kind"><th scope="col">Chưa VAT</th><th scope="col">Gồm VAT 10%</th></template></tr></thead><tbody>
+                                <tr v-if="!leasedLineRows.length"><td colspan="5" class="kdol-leased-empty">Không có tốc độ phù hợp. Bạn có thể nhập tốc độ cần tính ở trên.</td></tr>
+                                <tr v-for="plan in leasedLineRows" :key="plan.speedMbps">
+                                    <th scope="row">{{ formatCalculatorNumber(plan.speedMbps) }}</th>
+                                    <template v-for="kind in ['domestic', 'international']" :key="kind"><td><price-amount :value="plan.displayPrices[kind]">{{ formatPrice(plan.displayPrices[kind]) }}</price-amount></td><td><div class="kdol-leased-table-price"><strong class="text-vnpt-blue"><price-amount :value="leasedLineWithVat(plan.displayPrices[kind])">{{ formatPrice(leasedLineWithVat(plan.displayPrices[kind])) }}</price-amount></strong><button type="button" class="kdol-leased-select" :aria-label="'Chọn kênh ' + (kind === 'domestic' ? 'trong nước ' : 'quốc tế ') + plan.speedMbps + ' Mbps'" @click="selectLeasedLineSpeed(kind, plan.speedMbps)">Chọn</button></div></td></template>
+                                </tr>
+                            </tbody></table>
+                        </div>
+                        <p class="kdol-leased-meta mt-2">Giữ nguyên bảng nguồn: giá trong nước 1.000 Mbps thấp hơn 900 Mbps. Tốc độ ngoài bảng tính theo công thức nội suy hoặc tỷ lệ tại Phụ lục 01.</p>
+                    </details>
+                    <details class="kdol-leased-reference">
+                        <summary>Điều kiện áp dụng & chính sách khác</summary>
+                        <ul class="kdol-leased-policy">
+                            <li>Áp dụng tại TP.HCM cho đăng ký mới, mua thêm kênh từ 01/09/2023. Nâng cấp dùng giá mới khi doanh thu tháng sau nâng cấp cao hơn trước. Địa bàn khác cần đối chiếu quy trình bán hàng đa điểm.</li>
+                            <li>Phần trong nước mua kèm quốc tế: 30.000đ/Mbps/tháng khi trong nước ≤ 100 Mbps, hoặc trên 100 đến 300 Mbps và tỷ lệ trong nước/quốc tế ≤ 40. Trường hợp khác cộng giá hai kênh theo bảng. Kênh không phân tách lưu lượng áp dụng giá quốc tế.</li>
+                            <li>Giá công bố chưa gồm VAT, thiết bị khách hàng và cáp tòa nhà/khu công nghiệp nếu phát sinh. Phí nâng/hạ tốc độ đã nằm trong cước dịch vụ.</li>
+                            <li>Kênh ngắn ngày: ngày 1–2 thu 1/10 giá tháng/ngày; ngày 3–10 thu 1/20; ngày 11–14 thu 1/25; từ ngày 15 thu 1/số ngày thực tế của tháng, hoặc 1/30 nếu qua hai tháng liên tiếp. Thuê trong cùng tháng phải dưới một tháng; qua hai tháng phải dưới 30 ngày. Không áp CKTM phân cấp. Phần tháng đầu/cuối của hợp đồng theo tháng có cách tính riêng theo ngày thực tế.</li>
+                            <li>Kênh dự phòng chỉ dành cho kênh chính loại A, Active–Standby; cùng tốc độ có mức cước tháng bằng 50% kênh chính khi đáp ứng điều kiện. Tốc độ thấp hơn dùng giá loại C.</li>
+                            <li>Hướng kết nối Trung Quốc: chào kênh loại A hoặc không thực hiện CKTM. Thử nghiệm kênh và các mức CKTM ngoài khung cần phê duyệt theo văn bản.</li>
+                        </ul>
+                        <p class="kdol-leased-meta">Tra cứu trần CKTM khi đủ điều kiện cam kết tối thiểu 12 tháng và điều kiện khách mới/mua thêm/nâng cấp tại mục 6. Phân loại A/B/C cần đối chiếu hồ sơ; báo giá hiện tại dùng giá công bố.</p>
+                        <div class="kdol-table-wrap"><table class="kdol-leased-table"><thead><tr><th scope="col">Kỳ</th><th scope="col">Loại A</th><th scope="col">Loại B</th><th scope="col">Loại C</th></tr></thead><tbody><tr><th scope="row">1 tháng</th><td>0%</td><td>10%</td><td>10%</td></tr><tr><th scope="row">3 tháng</th><td>5%</td><td>12%</td><td>15%</td></tr><tr><th scope="row">6/12 tháng</th><td>8%</td><td>15%</td><td>20%</td></tr></tbody></table></div>
+                    </details>
+                </section>
+
                 <section v-else-if="activeService?.id === 'internet'" aria-labelledby="internet-title">
                     <h2 id="internet-title" class="sr-only">Internet cáp quang VNPT</h2>
                     <div class="kdol-tabs" role="group" aria-label="Bảng giá Internet">
@@ -2289,6 +2438,9 @@
                     internetData: [],
                     internetCatalog: window.KDOL_INTERNET || null,
                     internetBusinessCatalog: window.KDOL_INTERNET_BUSINESS || null,
+                    leasedLineCatalog: window.KDOL_LEASED_LINE || null,
+                    leasedLineOptions: window.KDOL_LEASED_LINE_PRICING?.defaults() || {},
+                    leasedLineQuery: '',
                     fiberRenewalCatalog: window.KDOL_FIBER_RENEWAL || null,
                     fiberRenewalQuery: '',
                     fiberRenewalScheme: 'retail',
@@ -2419,6 +2571,39 @@
                 }
             },
             computed: {
+                leasedLineSetupIncluded() {
+                    return this.leasedLineOptions.billingMode !== 'short' && (Number(this.leasedLineOptions.months) >= 3 || Number(this.leasedLineOptions.commitment) >= 3);
+                },
+                leasedLineTableMonths() {
+                    return this.leasedLineOptions.billingMode === 'short' ? 1 : this.leasedLineOptions.months;
+                },
+                leasedLineIsDerivedPeriod() {
+                    return !(this.leasedLineCatalog?.periods || []).includes(Number(this.leasedLineTableMonths));
+                },
+                leasedLineShortPeriod() {
+                    try {
+                        return { valid: true, ...window.KDOL_LEASED_LINE_PRICING.shortPeriod(this.leasedLineOptions.startDate, this.leasedLineOptions.endDate) };
+                    } catch (error) {
+                        return { valid: false, error: error.message };
+                    }
+                },
+                leasedLineTermLabel() {
+                    if (this.leasedLineOptions.billingMode !== 'short') return `${this.leasedLineOptions.months} tháng`;
+                    return this.leasedLineShortPeriod.valid ? `${this.leasedLineShortPeriod.days} ngày` : 'ngắn ngày';
+                },
+                leasedLineQuote() {
+                    return window.KDOL_LEASED_LINE_PRICING?.quote(this.leasedLineOptions) || { valid: false, error: 'Chưa tải được bảng giá Internet Leased Line.' };
+                },
+                leasedLineRows() {
+                    const query = this.leasedLineQuery.replace(/[.,\s]/g, '');
+                    const pricing = window.KDOL_LEASED_LINE_PRICING;
+                    if (!pricing) return [];
+                    return (this.leasedLineCatalog?.plans || []).filter(plan => !query || String(plan.speedMbps).includes(query))
+                        .map(plan => ({ ...plan, displayPrices: {
+                            domestic: pricing.channelPrice(plan.speedMbps, 'domestic', this.leasedLineTableMonths).amount,
+                            international: pricing.channelPrice(plan.speedMbps, 'international', this.leasedLineTableMonths).amount
+                        } }));
+                },
                 addressMatches() {
                     if (!this.addressCatalog || !this.addressQuery.trim()) return [];
                     return window.KDOL_ADDRESS_SEARCH.search(this.addressCatalog.records, this.addressQuery);
@@ -3148,6 +3333,67 @@
                 await this.fetchData();
             },
             methods: {
+                resetLeasedLineOptions() {
+                    this.leasedLineOptions = window.KDOL_LEASED_LINE_PRICING?.defaults() || {};
+                    this.leasedLineQuery = '';
+                },
+                selectLeasedLineSpeed(kind, speed) {
+                    if (!['domestic', 'international'].includes(kind) || !this.leasedLineCatalog?.plans.some(plan => plan.speedMbps === speed)) return;
+                    if (this.leasedLineOptions.mode !== 'combined') this.leasedLineOptions.mode = kind;
+                    this.leasedLineOptions[kind === 'domestic' ? 'domesticMbps' : 'internationalMbps'] = speed;
+                },
+                leasedLineMethodLabel(channel) {
+                    const label = channel.method === 'bundled' ? 'Mua kèm · 30.000đ/Mbps/tháng chưa VAT · 33.000đ/Mbps/tháng gồm VAT 10%'
+                        : channel.method === 'interpolated' ? `Nội suy giữa ${channel.lower} và ${channel.upper} Mbps`
+                        : channel.method === 'extrapolated' ? `Tính tỷ lệ từ mốc ${channel.lower} Mbps`
+                        : `Giá công bố · ${channel.months} tháng`;
+                    const periodLabel = channel.derivedPeriod ? `Quy đổi giá tháng × ${channel.months}${channel.method !== 'table' ? ' · ' + label : ''}` : label;
+                    return channel.monthlyAmount === undefined ? periodLabel : 'Tính bậc ngày từ ' + periodLabel;
+                },
+                leasedLineWithVat(amount) {
+                    return Math.round(Number(amount) * 110 / 100);
+                },
+                formatLeasedLineVatPair(amount) {
+                    return `${this.formatPrice(amount)} chưa VAT / ${this.formatPrice(this.leasedLineWithVat(amount))} gồm VAT 10%`;
+                },
+                formatLeasedLineDate(value) {
+                    return value.split('-').reverse().join('/');
+                },
+                async executeLeasedLineCopy() {
+                    const quote = this.leasedLineQuote;
+                    if (!quote.valid) return;
+                    const lines = [
+                        'Internet Leased Line',
+                        quote.rental
+                            ? `Thuê ngắn ngày: ${this.formatLeasedLineDate(quote.rental.startDate)} – ${this.formatLeasedLineDate(quote.rental.endDate)}, ${quote.rental.days} ngày (tính cả ngày bắt đầu và ngày kết thúc).`
+                            : `Kỳ thanh toán: ${quote.months} tháng; ${quote.commitment ? 'cam kết ' + quote.commitment + ' tháng' : 'không cam kết thời gian sử dụng'}.`,
+                        ...quote.channels.map(channel => `${channel.label} ${this.formatCalculatorNumber(channel.speed)} Mbps: ${this.formatLeasedLineVatPair(channel.amount)} (${this.leasedLineMethodLabel(channel)}).`),
+                        `IP đi kèm: ${quote.includedIp === 'ipv4' ? '1 block 8 IPv4' : '1 subnet /56 IPv6'}.`
+                    ];
+                    if (quote.rental) {
+                        lines.push(
+                            `Giá kênh tháng tham chiếu: ${this.formatLeasedLineVatPair(quote.channelMonthlyTotal)}.`,
+                            ...quote.shortTiers.map(tier => `Ngày ${tier.from}${tier.to > tier.from ? '–' + tier.to : ''}: ${tier.days} ngày × 1/${tier.denominator} giá tháng = ${this.formatLeasedLineVatPair(tier.amount)}.`),
+                            `Từ ngày 15 dùng mẫu số ${quote.rental.denominator}${quote.rental.crossMonth ? ' do thuê qua hai tháng liên tiếp' : ' theo số ngày thực tế của tháng'}. Không áp CKTM phân cấp.`,
+                            'IP mua thêm báo riêng, chưa nằm trong tổng thanh toán dưới đây.'
+                        );
+                    }
+                    if (quote.ipv4Blocks) lines.push(`IPv4 mua thêm: ${quote.ipv4Blocks} block 8 địa chỉ; ${this.formatPrice(quote.ipv4Monthly)}/tháng × ${quote.months} = ${this.formatLeasedLineVatPair(quote.ipv4Monthly * quote.months)}. Cần khảo sát khả năng cung cấp.`);
+                    if (quote.ipv6Subnets) lines.push(`IPv6 mua thêm: ${quote.ipv6Subnets} subnet /56; ${this.formatPrice(quote.ipv6Monthly)}/tháng × ${quote.months} = ${this.formatLeasedLineVatPair(quote.ipv6Monthly * quote.months)}.`);
+                    lines.push(
+                        quote.setupIncluded ? 'Hòa mạng: đã bao gồm theo kỳ/cam kết từ 3 tháng.' : `Hòa mạng: ${this.formatLeasedLineVatPair(quote.setupFee)}, thu một lần.`,
+                        `Cộng trước VAT: ${this.formatPrice(quote.subtotal)}.`,
+                        `VAT 10%: ${this.formatPrice(quote.tax)}.`,
+                        `Tổng thanh toán đã gồm VAT 10%: ${this.formatPrice(quote.total)}.`,
+                        'Giá công bố theo VB 327/TTKD HCM-ĐH ngày 05/09/2023, áp dụng từ 01/09/2023. Chưa gồm thiết bị khách hàng, cáp tòa nhà/khu công nghiệp nếu phát sinh.'
+                    );
+                    try {
+                        await navigator.clipboard.writeText(lines.join('\n'));
+                        this.showToast('Đã sao chép báo giá Leased Line.');
+                    } catch (error) {
+                        this.showToast('Chưa sao chép được. Vui lòng cho phép truy cập bộ nhớ tạm.');
+                    }
+                },
                 openInternetComparison() {
                     this.activeInternetComparisonId = this.selectedInternetComparison?.id || '';
                     if (!this.$refs.internetComparisonDialog.open) this.$refs.internetComparisonDialog.showModal();
@@ -3419,6 +3665,11 @@
                         const { data: dbCategories } = await supabaseClient.from('categories').select('*').order('sort_order');
                         const { data: dbServices } = await supabaseClient.from('services').select('*').order('sort_order');
                         const services = [...dbServices];
+                        if (this.leasedLineCatalog?.service) {
+                            const serviceIndex = services.findIndex(service => service.id === this.leasedLineCatalog.service.id);
+                            if (serviceIndex < 0) services.push(this.leasedLineCatalog.service);
+                            else services[serviceIndex] = { ...services[serviceIndex], ...this.leasedLineCatalog.service };
+                        }
                         if (this.meshCatalog?.service && !services.some(service => service.id === this.meshCatalog.service.id)) {
                             services.push(this.meshCatalog.service);
                         }
@@ -3431,10 +3682,15 @@
                         if (this.hkdCatalog?.service && !services.some(service => service.id === this.hkdCatalog.service.id)) {
                             services.push(this.hkdCatalog.service);
                         }
-                        this.categories = dbCategories.map(cat => ({
-                            id: cat.id, name: cat.name,
-                            services: services.filter(srv => srv.category_id === cat.id).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
-                        })).sort((a, b) => Number(a.id === 'cntt') - Number(b.id === 'cntt'));
+                        this.categories = dbCategories.map(cat => {
+                            const ordered = services.filter(srv => srv.category_id === cat.id).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+                            const leasedIndex = ordered.findIndex(service => service.id === 'leased-line');
+                            if (leasedIndex >= 0 && ordered.some(service => service.id === 'internet')) {
+                                const [leased] = ordered.splice(leasedIndex, 1);
+                                ordered.splice(ordered.findIndex(service => service.id === 'internet') + 1, 0, leased);
+                            }
+                            return { id: cat.id, name: cat.name, services: ordered };
+                        }).sort((a, b) => Number(a.id === 'cntt') - Number(b.id === 'cntt'));
                         
                         const { data: dbPlans } = await supabaseClient.from('plans').select('*');
 
@@ -3592,6 +3848,8 @@
                         this.resetInternetFilters();
                         this.internetMonths = 1;
                         this.syncInternetFilters();
+                    } else if (srv.id === 'leased-line') {
+                        this.resetLeasedLineOptions();
                     } else if (srv.id === 'mytv') {
                         this.mytvQuery = '';
                         this.activeMytvPackageId = 's';
