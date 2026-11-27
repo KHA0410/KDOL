@@ -4,6 +4,8 @@ Nguồn: ảnh sơ đồ, SQL và ba file CSV do người dùng cung cấp ngày
 
 ## Dữ liệu CSV đã đọc
 
+VNPT Cloud được bổ sung cục bộ trong danh mục Công nghệ thông tin qua `cloud-data.js` và `cloud-pricing.js`: 6 nhóm, 104 cấu hình chính, 20 bậc dung lượng và tài nguyên bổ sung. Giá chưa VAT, ưu đãi riêng theo dịch vụ; xem [cloud-reference.md](cloud-reference.md).
+
 SmartCA Hộ kinh doanh bổ sung qua `smartca-household-data.js`: Nâng cao 12/24/36 tháng 540.000/1.026.000/1.458.000đ đã VAT 8%; gói 6 tháng miễn phí riêng cho lần đầu kích hoạt. Xem [smartca-reference.md](smartca-reference.md).
 
 SmartCA Cá nhân có thêm gói theo lượt cục bộ qua `smartca-usage-data.js`: PS03/PS20/PS50 giá 16.200/37.800/54.000đ **đã VAT 8%**, PSMAX 982đ/lượt. Hiện chỉ dùng giá gốc theo xác nhận người dùng. Xem [smartca-reference.md](smartca-reference.md).

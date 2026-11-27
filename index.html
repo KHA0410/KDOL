@@ -29,6 +29,8 @@
     <script src="econtract-data.js"></script>
     <script src="receipt-data.js"></script>
     <script src="hkd-data.js"></script>
+    <script src="cloud-data.js?v=20261127-1"></script>
+    <script src="cloud-pricing.js?v=20261127-1"></script>
     <script src="internet-data.js?v=20261120-1"></script>
     <script src="internet-comparison-data.js?v=20261119-1"></script>
     <script src="internet-business-data.js?v=20261124-1"></script>
@@ -37,7 +39,7 @@
     <script src="fiber-renewal-data.js?v=20261118-3"></script>
     <script src="address-regions.js?v=20261118-2"></script>
     <script src="address-search.js?v=20261118-4"></script>
-    <link rel="stylesheet" href="styles.css?v=20261123-2">
+    <link rel="stylesheet" href="styles.css?v=20261127-1">
 </head>
 <body class="bg-gray-100 h-screen flex flex-col font-sans">
     <div id="app" v-cloak class="flex flex-col h-full overflow-hidden" @click="dismissCalculatorPrice">
@@ -182,7 +184,7 @@
             <p class="text-gray-500 font-medium">Đang tải dữ liệu từ máy chủ...</p>
         </div>
 
-        <div v-else class="flex-1 flex flex-col md:flex-row overflow-hidden" :class="{ 'kdol-layout--wide': ['internet', 'leased-line', 'mytv', 'mesh', 'camera', 'stb'].includes(activeService?.id) }">
+        <div v-else class="kdol-layout--wide flex-1 flex flex-col md:flex-row overflow-hidden">
             <!-- Cột 1: Danh mục -->
             <div class="kdol-sidebar w-full md:w-1/4 bg-white border-b md:border-b-0 md:border-r border-gray-200 flex flex-col flex-shrink-0">
                 <div class="p-2 md:p-3 bg-gray-50 border-b font-semibold text-gray-700 uppercase text-xs hidden md:block">Danh mục Dịch vụ</div>
@@ -211,8 +213,112 @@
             <div class="kdol-detail w-full md:w-2/4 bg-white p-3 md:p-6 overflow-y-auto flex-1 relative">
                 <div :key="activeService?.id || 'empty'" class="kdol-service-view">
 
+                <!-- VNPT CLOUD -->
+                <section v-if="activeService?.id === 'cloud'" class="kdol-cloud" aria-labelledby="cloud-title">
+                    <template v-if="cloudCatalog && cloudProduct">
+                        <h2 id="cloud-title" class="kdol-cloud-title">VNPT Cloud</h2>
+                        <div class="kdol-cloud-groups" role="group" aria-label="Nhóm dịch vụ Cloud">
+                            <button v-for="group in cloudCatalog.groups" :key="group.id" type="button" class="kdol-cloud-group" :class="{ 'kdol-cloud-group--active': cloudGroup === group.id }" :aria-pressed="cloudGroup === group.id" @click="selectCloudGroup(group.id)">{{ group.name }}</button>
+                        </div>
+                        <div class="kdol-config-panel">
+                            <div class="kdol-cloud-controls">
+                                <label class="kdol-cloud-field" for="cloud-product">Dịch vụ
+                                    <select id="cloud-product" class="kdol-select" :value="cloudOptions.productId" @change="selectCloudProduct($event.target.value)">
+                                        <option v-for="product in cloudProducts" :key="product.id" :value="product.id">{{ product.name }}</option>
+                                    </select>
+                                </label>
+                                <label class="kdol-cloud-field" for="cloud-months">Thanh toán trước (tháng)
+                                    <input id="cloud-months" v-model.number="cloudOptions.months" class="kdol-select" type="number" :min="cloudProduct.minMonths" step="1" inputmode="numeric" :aria-invalid="!cloudQuote.valid" aria-describedby="cloud-quote-error">
+                                </label>
+                                <label class="kdol-cloud-field" for="cloud-vat">VAT báo giá
+                                    <select id="cloud-vat" v-model="cloudOptions.vat" class="kdol-select">
+                                        <option value="">Chưa VAT</option><option value="0">0%</option><option value="8">8%</option><option value="10">10%</option>
+                                    </select>
+                                </label>
+                                <label class="kdol-cloud-field" for="cloud-quantity">{{ cloudProduct.kind === 'package' ? 'Số gói' : 'Dung lượng (GB)' }}
+                                    <input id="cloud-quantity" v-model.number="cloudOptions.quantity" class="kdol-select" type="number" :min="cloudProduct.kind === 'package' ? 1 : cloudProduct.minQuantity" :step="cloudProduct.kind === 'unit' ? 'any' : cloudProduct.step || 1" inputmode="decimal" :aria-invalid="!cloudQuote.valid" aria-describedby="cloud-quantity-note cloud-quote-error">
+                                </label>
+                                <label v-if="cloudProduct.minContractMonths" class="kdol-cloud-field" for="cloud-contract">Hợp đồng (tháng)
+                                    <input id="cloud-contract" v-model.number="cloudOptions.contractMonths" class="kdol-select" type="number" :min="Math.max(cloudProduct.minContractMonths, Number(cloudOptions.months) || 0)" step="1" inputmode="numeric" :aria-invalid="!cloudQuote.valid" aria-describedby="cloud-quote-error">
+                                </label>
+                            </div>
+                            <p id="cloud-quantity-note" class="kdol-cloud-note">{{ cloudProduct.kind === 'package' ? 'Chọn tên gói trong bảng để tính giá cấu hình.' : cloudProduct.step ? 'Mua theo block ' + cloudProduct.step + ' GB; áp dụng đơn giá của bậc tương ứng cho toàn bộ dung lượng.' : 'Tính theo dung lượng GB thực tế; tài liệu không quy định block mua tối thiểu.' }}</p>
+                            <p class="kdol-cloud-note">{{ cloudDiscountLabel }}<span v-if="cloudProduct.minMonths > 1"> · Thanh toán tối thiểu {{ cloudProduct.minMonths }} tháng.</span></p>
+                        </div>
+
+                        <div class="kdol-cloud-table-tools">
+                            <h3 class="kdol-cloud-subtitle">{{ cloudProduct.name }} <span>· Giá tháng chưa VAT</span></h3>
+                            <label v-if="cloudProduct.kind === 'package'" class="sr-only" for="cloud-search">Tìm gói {{ cloudProduct.name }}</label>
+                            <input v-if="cloudProduct.kind === 'package'" id="cloud-search" v-model="cloudQuery" class="kdol-select" type="search" placeholder="Tìm tên gói…" autocomplete="off">
+                        </div>
+                        <div class="kdol-table-wrap kdol-cloud-table-wrap">
+                            <table v-if="cloudProduct.kind === 'package'" class="kdol-cloud-table">
+                                <caption class="sr-only">Cấu hình và giá tháng {{ cloudProduct.name }}, chưa VAT. Chọn gói để tính tổng theo kỳ.</caption>
+                                <thead><tr><th scope="col">Gói</th><th scope="col">Giá/tháng</th><th v-for="column in cloudProduct.columns" :key="column[0]" scope="col">{{ column[1] }}</th></tr></thead>
+                                <tbody>
+                                    <tr v-for="plan in cloudRows" :key="plan.id" :class="{ 'kdol-cloud-row--active': cloudOptions.planId === plan.id }">
+                                        <th scope="row"><button type="button" class="kdol-cloud-plan" :aria-pressed="cloudOptions.planId === plan.id" :aria-label="'Chọn gói ' + plan.name" @click="cloudOptions.planId = plan.id">{{ plan.name }}<span v-if="cloudOptions.planId === plan.id" class="kdol-cloud-selected">Đang chọn</span></button></th>
+                                        <td class="kdol-cloud-price"><price-amount :value="plan.price">{{ formatPrice(plan.price) }}</price-amount></td>
+                                        <td v-for="column in cloudProduct.columns" :key="column[0]">{{ plan[column[0]] }}</td>
+                                    </tr>
+                                    <tr v-if="!cloudRows.length"><td :colspan="cloudProduct.columns.length + 2" class="kdol-cloud-note">Không tìm thấy gói phù hợp.</td></tr>
+                                </tbody>
+                            </table>
+                            <table v-else-if="cloudProduct.kind === 'tiered'" class="kdol-cloud-table">
+                                <caption class="sr-only">Đơn giá {{ cloudProduct.name }} theo dung lượng, chưa VAT</caption>
+                                <thead><tr><th scope="col">Bậc giá</th><th scope="col">Dung lượng (GB)</th><th scope="col">Đơn giá/GB/tháng</th></tr></thead>
+                                <tbody><tr v-for="tier in cloudProduct.tiers" :key="tier.id" :class="{ 'kdol-cloud-row--active': cloudQuote.valid && cloudQuote.planId === tier.id }"><th scope="row">{{ tier.name }}</th><td>{{ tier.min }}{{ tier.max === null ? ' trở lên' : ' – ' + tier.max }}</td><td class="kdol-cloud-price"><price-amount :value="tier.price">{{ formatPrice(tier.price) }}</price-amount></td></tr></tbody>
+                            </table>
+                            <table v-else class="kdol-cloud-table">
+                                <caption class="sr-only">Đơn giá {{ cloudProduct.name }}, chưa VAT</caption>
+                                <thead><tr><th scope="col">Dịch vụ</th><th scope="col">Đơn vị</th><th scope="col">Đơn giá/tháng</th></tr></thead>
+                                <tbody><tr><th scope="row">{{ cloudProduct.name }}</th><td>GB</td><td class="kdol-cloud-price"><price-amount :value="cloudProduct.price">{{ formatPrice(cloudProduct.price) }}</price-amount></td></tr></tbody>
+                            </table>
+                        </div>
+                        <p v-if="cloudProduct.issue" class="kdol-cloud-warning">{{ cloudProduct.issue }}</p>
+
+                        <details v-if="cloudProduct.addons.length" class="kdol-cloud-details">
+                            <summary>Tài nguyên bổ sung <span v-if="cloudQuote.valid && cloudQuote.addons.length">· {{ cloudQuote.addons.length }} loại đang chọn</span><span v-else>· Chưa VAT</span></summary>
+                            <p class="kdol-cloud-note">Nhập tổng số lượng mua thêm cho toàn bộ cấu hình, kể cả khi chọn nhiều gói hoặc nhiều node. {{ cloudProduct.id === 'vpc' ? 'Load Balancer hưởng ưu đãi theo kỳ riêng; tài nguyên khác tính nguyên đơn giá.' : 'Tài nguyên bổ sung tạm tính nguyên đơn giá, ưu đãi theo kỳ chỉ áp dụng gói chính.' }}</p>
+                            <div class="kdol-cloud-addons">
+                                <label v-for="addon in cloudProduct.addons" :key="addon.id" :for="'cloud-addon-' + addon.id" class="kdol-cloud-addon">
+                                    <span>{{ addon.label }}<small>{{ addon.price === null ? 'Cần xác nhận đơn giá' : formatPrice(addon.price) + '/' + addon.unit + '/tháng' }}</small></span>
+                                    <input :id="'cloud-addon-' + addon.id" :value="cloudOptions.addons[addon.id] ?? 0" @input="cloudOptions.addons[addon.id] = $event.target.value" class="kdol-select" type="number" min="0" step="1" inputmode="numeric" :aria-describedby="addon.issue ? 'cloud-issue-' + addon.id : 'cloud-quote-error'">
+                                    <span v-if="addon.issue" :id="'cloud-issue-' + addon.id" class="kdol-cloud-warning kdol-cloud-addon-issue">{{ addon.issue }}</span>
+                                </label>
+                            </div>
+                        </details>
+
+                        <div class="kdol-cloud-quote" aria-live="polite" aria-atomic="true">
+                            <template v-if="cloudQuote.valid">
+                                <h3 class="kdol-cloud-subtitle">Báo giá · {{ cloudQuote.planName }}</h3>
+                                <p class="kdol-cloud-note">{{ cloudQuote.quantity }} {{ cloudProduct.kind === 'package' ? 'gói' : 'GB' }} · Thanh toán {{ cloudQuote.months }} tháng<span v-if="cloudQuote.contractMonths"> · Hợp đồng {{ cloudQuote.contractMonths }} tháng</span></p>
+                                <dl class="kdol-cloud-totals">
+                                    <div><dt>Gói chính/tháng</dt><dd><price-amount :value="cloudQuote.baseMonthly">{{ formatPrice(cloudQuote.baseMonthly) }}</price-amount></dd></div>
+                                    <div v-if="cloudQuote.addonMonthly"><dt>Bổ sung/tháng</dt><dd><price-amount :value="cloudQuote.addonMonthly">{{ formatPrice(cloudQuote.addonMonthly) }}</price-amount></dd></div>
+                                    <div v-if="cloudQuote.discountAmount"><dt>Ưu đãi kỳ thanh toán</dt><dd>−{{ formatPrice(cloudQuote.discountAmount) }}</dd></div>
+                                    <div><dt>Tổng trước VAT</dt><dd><price-amount :value="cloudQuote.subtotal">{{ formatPrice(cloudQuote.subtotal) }}</price-amount></dd></div>
+                                    <div v-if="cloudQuote.vat !== null"><dt>VAT {{ cloudQuote.vat }}% (mức đã chọn)</dt><dd>{{ formatPrice(cloudQuote.tax) }}</dd></div>
+                                    <div class="kdol-cloud-total"><dt>{{ cloudQuote.vat === null ? 'Tổng chưa VAT' : 'Tổng thanh toán' }}</dt><dd><price-amount :value="cloudQuote.total">{{ formatPrice(cloudQuote.total) }}</price-amount></dd></div>
+                                </dl>
+                                <p v-if="cloudQuote.vat === null" class="kdol-cloud-note">Tài liệu chưa quy định tỷ lệ VAT. Chọn mức VAT để tính tổng thanh toán.</p>
+                                <button type="button" class="kdol-copy-button kdol-cloud-copy" @click="executeCloudCopy">Sao chép báo giá</button>
+                            </template>
+                            <p v-else id="cloud-quote-error" class="kdol-cloud-warning" role="alert">{{ cloudQuote.error }}</p>
+                        </div>
+                        <details class="kdol-cloud-details">
+                            <summary>Điều kiện &amp; dùng thử</summary>
+                            <p class="kdol-cloud-note">{{ cloudTrialText }}</p>
+                            <p v-for="note in cloudProduct.notes" :key="note" class="kdol-cloud-note">{{ note }}</p>
+                            <p v-if="cloudProduct.effectiveDate" class="kdol-cloud-note">Ngày áp dụng theo tài liệu: {{ cloudProduct.effectiveDate.split('-').reverse().join('/') }}.</p>
+                            <p class="kdol-cloud-note">Nguồn: {{ cloudCatalog.document }} · Trang {{ cloudProduct.sourcePages.join(', ') }}.</p>
+                        </details>
+                    </template>
+                    <p v-else class="kdol-empty-state">Chưa tải được bảng giá VNPT Cloud.</p>
+                </section>
+
                 <!-- 1. DỊCH VỤ CHỮ KÝ SỐ -->
-                <div v-if="activeService?.id === 'cks'">
+                <div v-else-if="activeService?.id === 'cks'">
                     <h2 class="sr-only">Dịch vụ Chữ ký số VNPT</h2>
                     
                     <div class="flex border-b border-gray-300 mb-4 bg-gray-50 p-1 rounded-t-lg">
@@ -2429,6 +2535,10 @@
                     econtractCatalog: window.KDOL_ECONTRACT || null,
                     receiptCatalog: window.KDOL_RECEIPT || null,
                     hkdCatalog: window.KDOL_HKD || null,
+                    cloudCatalog: window.KDOL_CLOUD || null,
+                    cloudOptions: window.KDOL_CLOUD_PRICING?.defaults() || {},
+                    cloudGroup: 'compute',
+                    cloudQuery: '',
                     activeHkdGroup: 'new',
                     hkdDiscountMode: 'none',
                     discountHkd: 0,
@@ -2571,6 +2681,15 @@
                 }
             },
             computed: {
+                cloudProduct() { return this.cloudCatalog?.products.find(product => product.id === this.cloudOptions.productId); },
+                cloudProducts() { return this.cloudCatalog?.products.filter(product => product.group === this.cloudGroup) || []; },
+                cloudRows() {
+                    const query = this.cloudQuery.trim().toLocaleLowerCase('vi');
+                    return (this.cloudProduct?.plans || []).filter(plan => !query || plan.name.toLocaleLowerCase('vi').includes(query));
+                },
+                cloudQuote() { return window.KDOL_CLOUD_PRICING?.quote(this.cloudOptions) || { valid: false, error: 'Chưa tải được bảng giá Cloud.' }; },
+                cloudTrialText() { return window.KDOL_CLOUD_PRICING?.trial(this.cloudProduct, this.cloudOptions.planId) || ''; },
+                cloudDiscountLabel() { return (this.cloudProduct?.discounts || []).map(([months, rate], i, rows) => `${months}${rows[i + 1] ? '–' + (rows[i + 1][0] - 1) : '+'} tháng: giảm ${rate}%`).join(' · '); },
                 leasedLineSetupIncluded() {
                     return this.leasedLineOptions.billingMode !== 'short' && (Number(this.leasedLineOptions.months) >= 3 || Number(this.leasedLineOptions.commitment) >= 3);
                 },
@@ -3333,6 +3452,24 @@
                 await this.fetchData();
             },
             methods: {
+                selectCloudProduct(id) {
+                    const product = this.cloudCatalog?.products.find(item => item.id === id);
+                    if (!product) return;
+                    const vat = this.cloudOptions.vat;
+                    this.cloudOptions = { ...window.KDOL_CLOUD_PRICING.defaults(id), vat };
+                    this.cloudGroup = product.group;
+                    this.cloudQuery = '';
+                },
+                selectCloudGroup(id) {
+                    if (id === this.cloudGroup) return;
+                    const product = this.cloudCatalog?.products.find(item => item.group === id);
+                    if (product) this.selectCloudProduct(product.id);
+                },
+                executeCloudCopy() {
+                    const text = window.KDOL_CLOUD_PRICING?.quoteText(this.cloudQuote, this.formatPrice);
+                    if (!text) return;
+                    navigator.clipboard.writeText(text).then(() => this.showToast('Đã sao chép báo giá Cloud.')).catch(() => this.showToast('Không sao chép được. Vui lòng thử lại.'));
+                },
                 resetLeasedLineOptions() {
                     this.leasedLineOptions = window.KDOL_LEASED_LINE_PRICING?.defaults() || {};
                     this.leasedLineQuery = '';
@@ -3665,6 +3802,11 @@
                         const { data: dbCategories } = await supabaseClient.from('categories').select('*').order('sort_order');
                         const { data: dbServices } = await supabaseClient.from('services').select('*').order('sort_order');
                         const services = [...dbServices];
+                        if (this.cloudCatalog?.service) {
+                            const cloudIndex = services.findIndex(service => service.id === this.cloudCatalog.service.id);
+                            if (cloudIndex < 0) services.push(this.cloudCatalog.service);
+                            else services[cloudIndex] = { ...services[cloudIndex], ...this.cloudCatalog.service };
+                        }
                         if (this.leasedLineCatalog?.service) {
                             const serviceIndex = services.findIndex(service => service.id === this.leasedLineCatalog.service.id);
                             if (serviceIndex < 0) services.push(this.leasedLineCatalog.service);
@@ -3829,6 +3971,10 @@
                         this.invoiceMaxAmount = '';
                     } else if (srv.id === 'econtract') {
                         this.resetEcontractOptions();
+                    } else if (srv.id === 'cloud') {
+                        this.cloudOptions = window.KDOL_CLOUD_PRICING?.defaults() || {};
+                        this.cloudGroup = 'compute';
+                        this.cloudQuery = '';
                     } else if (srv.id === 'hkd') {
                         this.selectHkdGroup('new');
                     } else if (srv.id === 'bienlai') {
