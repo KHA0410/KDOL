@@ -54,10 +54,22 @@ test('static IP filtering uses included IPv4 and combines with search, scheme an
     assert.equal(state.businessInternetFilteredCount, 0);
 });
 
-test('Mesh types support alternative equipment bundles and incompatible needs return no matches', () => {
-    const { state } = loadPricing();
+test('business Mesh equipment and quotes use Mesh 6 only, retaining each package quantity', () => {
+    const { state, copied } = loadPricing();
+    const filter = state.businessInternetFilterDefinitions.find(filter => filter.id === 'mesh');
+    assert.equal(filter.groups[0].options.some(option => option.id === '5'), false);
+    assert.equal(filter.groups[0].options.some(option => option.id === '6'), true);
+    for (const [name, mesh] of [['FiberWifi1', '01 thiết bị Mesh 6'], ['FiberWifi2', '02 thiết bị Mesh 6'], ['FiberWifi3', '02 thiết bị Mesh 6'], ['Fiber Pro', '03 thiết bị Mesh 6']]) {
+        const plan = state.internetBusinessCatalog.plans.find(plan => plan.name === name);
+        assert.equal(plan.mesh, mesh);
+        if (name === 'Fiber Pro') state.businessInternetPeriod = 'half';
+        state.executeBusinessInternetCopy(plan);
+        assert.ok(copied().includes('Mesh: ' + mesh));
+        assert.ok(!/Mesh\s*5/i.test(copied()));
+    }
+    state.businessInternetPeriod = 'monthly';
     state.businessInternetFilters.mesh = '5';
-    assert.deepEqual(names(state), ['FiberWifi1', 'FiberWifi2', 'FiberWifi3']);
+    assert.deepEqual(names(state), []);
     state.businessInternetFilters.mesh = '6';
     assert.deepEqual(names(state), ['Fiber Pro', 'FiberWifi1', 'FiberWifi2', 'FiberWifi3']);
     state.businessInternetFilters.ip = 'static';

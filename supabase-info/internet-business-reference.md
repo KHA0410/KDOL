@@ -57,7 +57,9 @@ Trong chi tiết IP & thiết bị, IPv4 màu xanh dương, IPv6 xanh lá, Mesh 
 
 Ô Hiện IP & thiết bị ở bên phải cùng dòng IP tĩnh mua thêm, mặc định bỏ chọn. Tích vào mở ghi chú của tất cả gói đang hiển thị và những gói xuất hiện sau khi đổi bộ lọc; bỏ tích thu gọn lại. Phần IP mua thêm mở riêng bằng nút bên trái, không thay số lượng hoặc mức giá IP khi đóng/mở. Chọn lại dịch vụ Internet đặt lại hai điều khiển thu gọn.
 
-Xtra ghi quốc tế giới hạn; các bảng khác ghi cam kết. FiberM dùng tốc độ mỗi phiên và số phiên đồng thời, không tự gán tốc độ quốc tế. IP v4/v6, dự phòng 4G/5G/FiberVNN và Mesh được lấy đúng từng dòng. Ô trống không tự điền từ gói liền kề. Các lựa chọn Mesh Wi-Fi 5/6 ở nhóm FiberWifi giữ cả hai phương án vì số thiết bị khác nhau.
+Xtra ghi quốc tế giới hạn; các bảng khác ghi cam kết. FiberM dùng tốc độ mỗi phiên và số phiên đồng thời, không tự gán tốc độ quốc tế. IP v4/v6, dự phòng 4G/5G/FiberVNN và Mesh được lấy đúng từng dòng. Ô trống không tự điền từ gói liền kề.
+
+Theo xác nhận người dùng ngày 24/11/2026, chỉ trang bị Mesh 6: FiberWifi1 gồm 01 thiết bị Mesh 6, FiberWifi2 và FiberWifi3 gồm 02 thiết bị Mesh 6; Fiber Pro giữ 03 thiết bị Mesh 6. Bỏ phương án Mesh 5 khỏi catalog đang bán và bộ lọc; chi tiết thiết bị và báo giá sao chép dùng nội dung Mesh 6. Giá gói giữ nguyên; fixture Excel vẫn giữ nguyên nội dung nguồn để đối chiếu lịch sử.
 
 File có danh sách gói dùng thử nhưng không nêu thời gian, giá hoặc điều kiện miễn phí cụ thể; không tự tạo nút miễn cước.
 
