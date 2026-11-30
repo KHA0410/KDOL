@@ -134,12 +134,27 @@ def verify():
             assert formatting['superscript'] and 'underline' in formatting['salesUnderline'], formatting
             assert formatting['headerFill'] == 'rgb(242, 242, 242)', formatting
             assert 'Times New Roman' in formatting['bodyFont'], formatting
+            # Zoom changes the screen preview only and survives subsequent form edits.
+            original_width = frame.locator('.quote-paper').bounding_box()['width']
+            page.get_by_role('button', name='Phóng to bản xem trước', exact=True).click()
+            assert page.locator('.kdol-preview-zoom-value').inner_text() == '110%'
+            assert abs(frame.locator('.quote-paper').bounding_box()['width'] - original_width * 1.1) < 2
+            page.get_by_title('Về kích thước 100%', exact=True).click()
+            assert page.locator('.kdol-preview-zoom-value').inner_text() == '100%'
+            for _ in range(5):
+                page.get_by_role('button', name='Phóng to bản xem trước', exact=True).click()
+            page.get_by_role('button', name='Thu nhỏ bản xem trước', exact=True).click()
+            assert page.locator('.kdol-preview-zoom-value').inner_text() == '140%'
+            page.get_by_role('button', name='Phóng to bản xem trước', exact=True).click()
+            assert abs(frame.locator('.quote-paper').bounding_box()['width'] - original_width * 1.5) < 2
             # Focusing the form scrolls only the iframe and marks the matching field.
             page.locator('#quote-directorName').focus()
             page.wait_for_function('''() => {
                 const frame = document.querySelector('iframe').contentWindow;
                 const field = frame.document.querySelector('[data-quote-field="directorName"].quote-preview-active');
-                return field && frame.scrollY > 0 && field.getBoundingClientRect().top >= 0 && field.getBoundingClientRect().bottom <= frame.innerHeight;
+                if (!field) return false;
+                const rect = field.getBoundingClientRect();
+                return frame.scrollY > 0 && rect.top >= 0 && rect.bottom <= frame.innerHeight && rect.left >= 0 && rect.right <= frame.innerWidth;
             }''')
             previous_scroll = frame.evaluate('scrollY')
             page.locator('#quote-directorName').press('End')
@@ -151,6 +166,7 @@ def verify():
             }''')
             assert page.locator('#quote-directorName').evaluate('(input) => document.activeElement === input')
             assert frame.evaluate('scrollY') > previous_scroll - 50
+            assert frame.locator('.quote-paper').evaluate('(paper) => parseFloat(getComputedStyle(paper).zoom)') == 1.5
             page.locator('#quote-directorName').fill('Lê Văn Cường')
             page.locator('#quote-customerName').focus()
             page.wait_for_function('''() => !!document.querySelector('iframe').contentDocument.querySelector('[data-quote-field="customerName"].quote-preview-active')''')
@@ -169,7 +185,9 @@ def verify():
             assert page.locator('.kdol-quote-preview-location').inner_text().startswith('Đang soạn: Dòng 2')
             page.emulate_media(media='print')
             assert frame.locator('.quote-preview-active').first.evaluate('(field) => getComputedStyle(field).outlineStyle') == 'none'
+            assert frame.locator('.quote-paper').evaluate('(paper) => parseFloat(getComputedStyle(paper).zoom) || 1') == 1
             page.emulate_media(media='screen')
+            assert frame.locator('.quote-paper').evaluate('(paper) => parseFloat(getComputedStyle(paper).zoom)') == 1.5
             page.screenshot(path=str(ARTIFACTS / 'focus-preview.png'), full_page=False)
             with page.expect_download() as download:
                 export_as(page, 'Xuất Word')
@@ -268,6 +286,24 @@ def verify():
             page.screenshot(path=str(ARTIFACTS / 'payment-notice-desktop.png'), full_page=False)
             page.set_viewport_size({'width': 390, 'height': 844})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            page.get_by_role('button', name='Vừa khung', exact=True).click()
+            page.wait_for_function('''() => {
+                const frame = document.querySelector('iframe').contentWindow;
+                return frame.document.documentElement.scrollWidth <= frame.document.documentElement.clientWidth + 1;
+            }''')
+            mobile_fit_width = notice_frame.locator('.quote-paper').bounding_box()['width']
+            assert mobile_fit_width <= page.locator('iframe').bounding_box()['width']
+            page.screenshot(path=str(ARTIFACTS / 'zoom-preview-mobile.png'), full_page=False, animations='disabled')
+            page.set_viewport_size({'width': 900, 'height': 1000})
+            page.wait_for_function('''(previous) => {
+                const frame = document.querySelector('iframe').contentWindow;
+                return frame.document.querySelector('.quote-paper').getBoundingClientRect().width > previous + 100;
+            }''', arg=mobile_fit_width)
+            page.set_viewport_size({'width': 390, 'height': 844})
+            page.wait_for_function('''() => {
+                const frame = document.querySelector('iframe').contentWindow;
+                return frame.document.documentElement.scrollWidth <= frame.document.documentElement.clientWidth + 1;
+            }''')
             page.bring_to_front()
             page.evaluate('document.activeElement.blur(); window.scrollTo(0, 0)')
             assert page.get_by_role('heading', name='Soạn văn bản', exact=True).bounding_box()['height'] < 35
