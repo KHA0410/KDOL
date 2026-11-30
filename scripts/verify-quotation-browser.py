@@ -21,6 +21,11 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
+def export_as(page, name):
+    page.get_by_role('button', name='Xuất văn bản', exact=True).click()
+    page.get_by_role('menuitem', name=name, exact=True).click()
+
+
 def verify():
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(ROOT)))
@@ -47,13 +52,31 @@ def verify():
             context.route('**/rest/v1/**', database_route)
             home = context.new_page()
             home.goto(origin + '/index.html')
-            home.get_by_title('Lập báo giá', exact=True).wait_for(state='visible')
+            home.get_by_title('Soạn văn bản', exact=True).wait_for(state='visible')
             with context.expect_page() as popup:
-                home.get_by_title('Lập báo giá', exact=True).click()
+                home.get_by_title('Soạn văn bản', exact=True).click()
             page = popup.value
             page.wait_for_url('**/bao-gia.html')
-            page.get_by_role('heading', name='Lập báo giá', exact=True).wait_for(state='visible')
-            page.get_by_role('button', name='Xuất Word', exact=True).click()
+            page.get_by_role('heading', name='Soạn văn bản', exact=True).wait_for(state='visible')
+            home.close()
+            trigger = page.get_by_role('button', name='Xuất văn bản', exact=True)
+            trigger.focus()
+            trigger.press('ArrowDown')
+            page.wait_for_function("!!document.querySelector('#document-export-menu button:last-child:not(:disabled)')")
+            assert page.get_by_role('menuitem', name='Xuất Word', exact=True).evaluate('(item) => document.activeElement === item')
+            page.get_by_role('menuitem', name='Xuất Word', exact=True).press('ArrowDown')
+            assert page.get_by_role('menuitem', name='PDF / In', exact=True).evaluate('(item) => document.activeElement === item')
+            page.get_by_role('menuitem', name='PDF / In', exact=True).press('Escape')
+            assert trigger.get_attribute('aria-expanded') == 'false'
+            assert trigger.evaluate('(button) => document.activeElement === button')
+            trigger.click()
+            page.screenshot(path=str(ARTIFACTS / 'header-menu-desktop.png'), full_page=False)
+            page.get_by_role('heading', name='Soạn văn bản', exact=True).click()
+            assert page.get_by_role('menu').count() == 0
+            trigger.click()
+            page.frames[1].locator('body').click(position={'x': 5, 'y': 5})
+            assert page.get_by_role('menu').count() == 0
+            export_as(page, 'Xuất Word')
             page.get_by_role('alert').wait_for(state='visible')
             assert page.get_by_role('alert').inner_text().find('Vui lòng nhập') >= 0
             fields = {
@@ -149,7 +172,7 @@ def verify():
             page.emulate_media(media='screen')
             page.screenshot(path=str(ARTIFACTS / 'focus-preview.png'), full_page=False)
             with page.expect_download() as download:
-                page.get_by_role('button', name='Xuất Word', exact=True).click()
+                export_as(page, 'Xuất Word')
             downloaded = download.value
             assert downloaded.suggested_filename.endswith('.docx')
             docx_path = ARTIFACTS / downloaded.suggested_filename
@@ -164,16 +187,15 @@ def verify():
                 assert b'{{' not in xml
                 for part in archive.namelist():
                     ET.fromstring(archive.read(part))
-            page.get_by_role('button', name='PDF / In', exact=True).wait_for(state='visible')
-            page.wait_for_function("!document.querySelector('.kdol-quote-export-actions button:last-child').disabled")
             frame.evaluate('window.print = () => { window.__printRequested = true; }')
-            page.get_by_role('button', name='PDF / In', exact=True).click()
+            export_as(page, 'PDF / In')
             assert frame.evaluate('window.__printRequested') is True
             print_html = frame.content()
             document = context.new_page()
             document.set_content(print_html)
             document.pdf(path=str(ARTIFACTS / 'bao-gia.pdf'), prefer_css_page_size=True, print_background=True)
             document.screenshot(path=str(ARTIFACTS / 'document.png'), full_page=True)
+            document.close()
             pdf = (ARTIFACTS / 'bao-gia.pdf').read_bytes()
             assert pdf.startswith(b'%PDF-')
             assert len(re.findall(rb'/Type\s*/Page\b', pdf)) >= 2
@@ -181,6 +203,80 @@ def verify():
             page.set_viewport_size({'width': 390, 'height': 844})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             page.screenshot(path=str(ARTIFACTS / 'mobile.png'), full_page=False)
+            # The second document uses its own form, template, paper size and export model.
+            page.set_viewport_size({'width': 1600, 'height': 1050})
+            page.locator('#document-type').select_option('payment-notice')
+            page.get_by_role('heading', name='Soạn văn bản', exact=True).wait_for()
+            assert page.locator('#quote-customerName').input_value() == 'Công ty Ánh Dương'
+            for field in ['beneficiaryName', 'beneficiaryTaxCode', 'bankAccount', 'bankName']:
+                assert page.locator('#quote-' + field).count() == 0, field
+            notice_fields = {'documentNumber': '125', 'serviceName': 'Internet', 'contractNumber': 'HD-2026-125', 'paymentCode': 'user_125', 'customerPaymentPhone': '0901234567', 'eofficeNumber': 'EO-125'}
+            for name, value in notice_fields.items():
+                page.locator('#quote-' + name).fill(value)
+            page.locator('#quote-package').select_option(page.locator('#quote-package option').nth(1).get_attribute('value'))
+            page.get_by_role('button', name='Thêm gói đã chọn', exact=True).click()
+            first = page.locator('#quote-line-0')
+            first.get_by_label('Đơn giá nhập (đ)', exact=False).fill('645000')
+            first.get_by_role('combobox', name='Cơ sở giá', exact=True).select_option('included')
+            first.get_by_role('combobox', name='VAT', exact=True).select_option('10')
+            page.get_by_role('button', name='Thêm khoản thanh toán', exact=True).click()
+            second_notice = page.locator('#quote-line-1')
+            second_notice.get_by_label('Tên gói / nội dung', exact=False).fill('Phí dịch vụ bổ sung')
+            second_notice.get_by_label('Số lượng', exact=False).fill('2')
+            second_notice.get_by_label('Đơn giá nhập (đ)', exact=False).fill('100000')
+            second_notice.get_by_role('combobox', name='Cơ sở giá', exact=True).select_option('excluded')
+            second_notice.get_by_role('combobox', name='VAT', exact=True).select_option('8')
+            page.wait_for_function("document.querySelector('.kdol-quote-totals').textContent.includes('861.000')")
+            assert page.locator('#quote-amountWords').input_value() == 'Tám trăm sáu mươi mốt nghìn đồng chẵn'
+            page.get_by_label('Nhập số tiền bằng chữ thủ công', exact=True).check()
+            page.locator('#quote-amountWords').fill('Nội dung số tiền đã kiểm tra')
+            page.wait_for_function("document.querySelector('iframe').contentDocument?.body?.textContent.includes('Nội dung số tiền đã kiểm tra')")
+            page.get_by_label('Nhập số tiền bằng chữ thủ công', exact=True).uncheck()
+            assert page.locator('#quote-amountWords').input_value() == 'Tám trăm sáu mươi mốt nghìn đồng chẵn'
+            page.locator('#document-type').select_option('quotation')
+            assert page.locator('#quote-quoteNumber').input_value() == '123'
+            assert page.locator('#quote-line-0').get_by_label('Đơn giá nhập (đ)', exact=False).input_value() == '100000'
+            page.locator('#document-type').select_option('payment-notice')
+            assert page.locator('#quote-documentNumber').input_value() == '125'
+            assert page.locator('#quote-line-0').get_by_label('Đơn giá nhập (đ)', exact=False).input_value() == '645000'
+            page.locator('#quote-paymentCode').focus()
+            page.wait_for_function('''() => !!document.querySelector('iframe').contentDocument.querySelector('[data-quote-field="paymentCode"].quote-preview-active')''')
+            notice_frame = page.frames[1]
+            assert notice_frame.locator('[data-quote-field="bankAccount"]').inner_text() == '1058561111'
+            assert notice_frame.locator('.document-payment-lines [data-quote-row]').count() == 2
+            with page.expect_download() as notice_download:
+                export_as(page, 'Xuất Word')
+            notice_docx = ARTIFACTS / notice_download.value.suggested_filename
+            assert notice_docx.name.startswith('Thong_bao_thanh_toan_125_')
+            notice_download.value.save_as(notice_docx)
+            with ZipFile(notice_docx) as archive:
+                assert archive.testzip() is None
+                notice_text = ''.join(ET.fromstring(archive.read('word/document.xml')).itertext())
+                for expected in ['861.000', 'Tám trăm sáu mươi mốt nghìn đồng chẵn', 'user_125', '1058561111', 'HD-2026-125']:
+                    assert expected in notice_text, expected
+                assert '{{' not in notice_text
+            notice_frame.evaluate('window.print = () => { window.__printRequested = true; }')
+            export_as(page, 'PDF / In')
+            assert notice_frame.evaluate('window.__printRequested') is True
+            notice_document = context.new_page()
+            notice_document.set_content(notice_frame.content())
+            notice_document.pdf(path=str(ARTIFACTS / 'payment-notice.pdf'), prefer_css_page_size=True, print_background=True)
+            notice_document.screenshot(path=str(ARTIFACTS / 'payment-notice-document.png'), full_page=True)
+            notice_document.close()
+            notice_pdf = (ARTIFACTS / 'payment-notice.pdf').read_bytes()
+            assert re.search(rb'/MediaBox\s*\[0\s+0\s+612\s+792\]', notice_pdf)
+            page.screenshot(path=str(ARTIFACTS / 'payment-notice-desktop.png'), full_page=False)
+            page.set_viewport_size({'width': 390, 'height': 844})
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            page.bring_to_front()
+            page.evaluate('document.activeElement.blur(); window.scrollTo(0, 0)')
+            assert page.get_by_role('heading', name='Soạn văn bản', exact=True).bounding_box()['height'] < 35
+            page.screenshot(path=str(ARTIFACTS / 'payment-notice-mobile.png'), full_page=False, animations='disabled')
+            trigger.click()
+            menu_bounds = page.get_by_role('menu').bounding_box()
+            assert menu_bounds['x'] >= 0 and menu_bounds['x'] + menu_bounds['width'] <= 390
+            page.screenshot(path=str(ARTIFACTS / 'header-menu-mobile.png'), full_page=False, animations='disabled')
+            page.get_by_role('menuitem', name='Xuất Word', exact=True).press('Escape')
             # Confirm manual entry and export remain available when the catalogue server is unavailable.
             context.unroute('**/rest/v1/**', database_route)
             context.route('**/rest/v1/**', lambda route: route.fulfill(status=503, body='unavailable'))
@@ -189,7 +285,7 @@ def verify():
             offline.get_by_text('Đang dùng danh mục cục bộ;', exact=False).wait_for()
             assert offline.locator('#quote-package option').count() > 100
             assert not errors, errors
-            print(json.dumps({'passed': True, 'docx': docx_path.name, 'pdfPages': len(re.findall(rb'/Type\s*/Page\b', pdf)), 'consoleErrors': errors, 'artifacts': str(ARTIFACTS)}, ensure_ascii=False))
+            print(json.dumps({'passed': True, 'docx': docx_path.name, 'pdfPages': len(re.findall(rb'/Type\s*/Page\b', pdf)), 'paymentNoticeDocx': notice_docx.name, 'paymentNoticePdfPages': len(re.findall(rb'/Type\s*/Page\b', notice_pdf)), 'consoleErrors': errors, 'artifacts': str(ARTIFACTS)}, ensure_ascii=False))
             browser.close()
     finally:
         server.shutdown()

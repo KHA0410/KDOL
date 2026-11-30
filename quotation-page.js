@@ -2,36 +2,136 @@
     'use strict';
     const core = window.KDOL_QUOTATION;
     let sequence = 0;
+    let previewResizeObserver;
     const makeLine = data => ({ ...core.blankLine(), ...data, key: ++sequence });
     Vue.createApp({
         data() {
             const form = core.defaults();
             form.lines = form.lines.map(makeLine);
-            return { form, packages: window.KDOL_QUOTE_CATALOG.build(window.KDOL_QUOTE_PLANS || []), service: '', query: '',
+            const noticeForm = window.KDOL_PAYMENT_NOTICE.defaults();
+            noticeForm.lines = noticeForm.lines.map(makeLine);
+            return { form, noticeForm, documentTypes: window.KDOL_DOCUMENT_TYPES, documentType: 'quotation', packages: window.KDOL_QUOTE_CATALOG.build(window.KDOL_QUOTE_PLANS || []), service: '', query: '',
                 selectedPackage: '', catalogStatus: 'Đang kiểm tra giá danh mục…', errors: [], message: '', previewReady: false,
-                activePreview: null, previewScroll: { top: 0, left: 0 } };
+                activePreview: null, previewScroll: { top: 0, left: 0 }, resetPreviewScroll: false, showExportMenu: false,
+                previewZoom: 100, previewFit: false };
         },
         computed: {
+            currentDocument() { return this.documentTypes.find(type => type.id === this.documentType) || this.documentTypes[0]; },
+            activeForm() { return this[this.currentDocument.formKey]; },
+            noticeAmountWords() { return window.KDOL_PAYMENT_NOTICE.amountInWords(core.totals(this.noticeForm)?.gross); },
             services() { return [...new Set(this.packages.map(plan => plan.service))]; },
             matchingPackages() {
                 const normalize = value => String(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
                 const query = normalize(this.query.trim());
                 return this.packages.filter(plan => (!this.service || plan.service === this.service) && (!query || normalize(plan.label).includes(query)));
             },
-            total() { return core.totals(this.form); },
-            previewHtml() { return core.preview(this.form, window.KDOL_QUOTE_TEMPLATE); },
+            total() { return core.totals(this.activeForm); },
+            previewHtml() { return this.currentDocument.model.preview(this.activeForm, this.currentDocument.template); },
             needsInstallation() { return !this.form.omitInstallationAddress && this.form.lines.some(line => line.wired) && !this.form.framework; }
         },
         watch: {
+            documentType(next, previous) {
+                this.closeExportMenu();
+                const sourceType = this.documentTypes.find(type => type.id === previous);
+                const targetType = this.documentTypes.find(type => type.id === next);
+                if (sourceType && targetType) {
+                    const source = this[sourceType.formKey], target = this[targetType.formKey];
+                    for (const key of ['customerName', 'customerAddress', 'taxCode', 'contactName', 'contactPhone', 'contactEmail']) {
+                        if (!target[key] && source[key]) target[key] = source[key];
+                    }
+                }
+                this.activePreview = null;
+                this.previewScroll = { top: 0, left: 0 };
+                this.resetPreviewScroll = true;
+                this.errors = [];
+                this.message = '';
+                this.selectedPackage = '';
+            },
             service() { this.selectedPackage = ''; },
             query() { if (!this.matchingPackages.some(plan => plan.id === this.selectedPackage)) this.selectedPackage = ''; },
             previewHtml() {
                 const frame = this.$refs.previewFrame?.contentWindow;
-                if (this.previewReady && frame) this.previewScroll = { top: frame.scrollY, left: frame.scrollX };
+                if (!this.resetPreviewScroll && this.previewReady && frame) this.previewScroll = { top: frame.scrollY, left: frame.scrollX };
                 this.previewReady = false;
             }
         },
         methods: {
+            setPreviewZoom(value) {
+                const next = Number(value);
+                if (!Number.isFinite(next)) return;
+                this.previewFit = false;
+                this.previewZoom = Math.min(200, Math.max(25, Math.round(next)));
+                this.applyPreviewZoom(true);
+            },
+            fitPreviewToWidth() {
+                this.previewFit = true;
+                this.applyPreviewZoom(true);
+            },
+            handlePreviewResize() {
+                if (this.previewFit && this.previewReady) this.applyPreviewZoom(true);
+            },
+            applyPreviewZoom(preservePosition = false) {
+                if (!this.previewReady) return;
+                const frame = this.$refs.previewFrame?.contentWindow;
+                const doc = frame?.document;
+                const paper = doc?.querySelector('.quote-paper');
+                if (!paper) return;
+                const previousScale = parseFloat(frame.getComputedStyle(paper).zoom) || 1;
+                const previousRect = paper.getBoundingClientRect();
+                const centerX = Math.min(paper.offsetWidth, Math.max(0, (frame.innerWidth / 2 - previousRect.left) / previousScale));
+                const centerY = Math.min(paper.offsetHeight, Math.max(0, (frame.innerHeight / 2 - previousRect.top) / previousScale));
+                if (this.previewFit) {
+                    this.previewZoom = Math.min(200, Math.max(25, Math.floor((doc.documentElement.clientWidth - 32) / paper.offsetWidth * 100)));
+                }
+                let style = doc.getElementById('quote-preview-zoom-style');
+                if (!style) {
+                    style = doc.createElement('style');
+                    style.id = 'quote-preview-zoom-style';
+                    style.textContent = '@media screen{.quote-paper{zoom:var(--kdol-preview-zoom,1)}}';
+                    doc.head.append(style);
+                }
+                doc.documentElement.style.setProperty('--kdol-preview-zoom', String(this.previewZoom / 100));
+                if (preservePosition) {
+                    const rect = paper.getBoundingClientRect();
+                    const scale = this.previewZoom / 100;
+                    frame.scrollTo({ left: Math.max(0, frame.scrollX + rect.left + centerX * scale - frame.innerWidth / 2),
+                        top: Math.max(0, frame.scrollY + rect.top + centerY * scale - frame.innerHeight / 2), behavior: 'auto' });
+                }
+                this.previewScroll = { top: frame.scrollY, left: frame.scrollX };
+            },
+            openExportMenu(last = false) {
+                this.showExportMenu = true;
+                this.$nextTick(() => {
+                    const items = this.$refs.exportMenu?.querySelectorAll('[role="menuitem"]:not(:disabled)');
+                    if (items?.length) items[last ? items.length - 1 : 0].focus();
+                });
+            },
+            toggleExportMenu() {
+                if (this.showExportMenu) this.closeExportMenu(true);
+                else this.openExportMenu();
+            },
+            closeExportMenu(restoreFocus = false) {
+                this.showExportMenu = false;
+                if (restoreFocus) this.$refs.exportTrigger?.focus();
+            },
+            dismissExportMenu(event) {
+                if (this.showExportMenu && !this.$refs.exportMenu?.contains(event.target)) this.closeExportMenu();
+            },
+            handleExportMenuKeys(event) {
+                if (event.key === 'Escape' && this.showExportMenu) {
+                    event.preventDefault(); event.stopPropagation(); this.closeExportMenu(true); return;
+                }
+                if (event.key === 'Tab' && this.showExportMenu) { this.closeExportMenu(true); return; }
+                if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+                if (!this.showExportMenu && !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+                event.preventDefault();
+                if (!this.showExportMenu) { this.openExportMenu(event.key === 'ArrowUp'); return; }
+                const items = [...this.$refs.exportMenu.querySelectorAll('[role="menuitem"]:not(:disabled)')];
+                if (!items.length) return;
+                const index = items.indexOf(document.activeElement);
+                const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+                items[next].focus();
+            },
             money: core.money,
             lineResult: core.calculateLine,
             hasError(field) { return this.errors.some(error => error.field === field); },
@@ -51,6 +151,11 @@
                 const active = this.activePreview;
                 if (!active) return '';
                 const field = active.field;
+                if (this.documentType === 'payment-notice') {
+                    if (['service', 'search', 'package'].includes(field)) return '.document-payment-lines';
+                    if (['customAmountWords', 'amountWords'].includes(field)) return '[data-quote-field="amountWords"]';
+                    if (active.row !== null) return `[data-quote-row="${active.row}"] [data-quote-field="${field === 'description' ? 'description' : 'amount'}"]`;
+                }
                 if (['service', 'search', 'package'].includes(field)) return '.quote-price-table';
                 if (field === 'taxRate' && active.row !== null) {
                     const rate = Number(this.form.lines[active.row]?.taxRate);
@@ -85,16 +190,25 @@
                 targets.forEach(element => element.classList.add('quote-preview-active'));
                 const rect = targets[0].getBoundingClientRect();
                 const height = window.innerHeight;
-                if (forceScroll || rect.top < 24 || rect.bottom > height - 24) {
+                const width = window.innerWidth;
+                const vertical = forceScroll || rect.top < 24 || rect.bottom > height - 24;
+                const horizontal = rect.left < 24 || rect.right > width - 24;
+                if (vertical || horizontal) {
                     const offset = rect.height > height * 0.6 ? 32 : Math.max(32, (height - rect.height) / 2);
-                    window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - offset), left: 0, behavior: 'auto' });
+                    const offsetX = rect.width > width * 0.8 ? 24 : Math.max(24, (width - rect.width) / 2);
+                    window.scrollTo({ top: vertical ? Math.max(0, window.scrollY + rect.top - offset) : window.scrollY,
+                        left: horizontal ? Math.max(0, window.scrollX + rect.left - offsetX) : window.scrollX, behavior: 'auto' });
                 }
                 this.previewScroll = { top: window.scrollY, left: window.scrollX };
             },
             onPreviewLoad() {
                 this.previewReady = true;
+                const savedScroll = { ...this.previewScroll };
+                this.applyPreviewZoom();
                 const window = this.$refs.previewFrame?.contentWindow;
-                if (window) window.scrollTo(this.previewScroll.left, this.previewScroll.top);
+                if (window) window.scrollTo(savedScroll.left, savedScroll.top);
+                if (window) window.document.addEventListener('pointerdown', () => this.closeExportMenu());
+                this.resetPreviewScroll = false;
                 this.syncPreviewFocus();
             },
             focusError(field) {
@@ -105,45 +219,49 @@
                 const selected = this.matchingPackages.find(plan => plan.id === this.selectedPackage);
                 if (!selected) return;
                 const line = makeLine(selected);
-                if (this.form.lines.length === 1 && !this.form.lines[0].description.trim() && this.form.lines[0].unitPrice === '') this.form.lines.splice(0, 1, line);
-                else this.form.lines.push(line);
-                if (!this.form.subject.trim()) this.form.subject = selected.service;
+                const form = this.activeForm;
+                if (form.lines.length === 1 && !form.lines[0].description.trim() && form.lines[0].unitPrice === '') form.lines.splice(0, 1, line);
+                else form.lines.push(line);
+                const subject = this.documentType === 'payment-notice' ? 'serviceName' : 'subject';
+                if (!form[subject].trim()) form[subject] = selected.service;
                 this.message = 'Đã thêm ' + selected.label + '. Bạn có thể chỉnh nội dung và giá trong dòng báo giá.';
             },
             addManual() {
-                this.form.lines.push(makeLine());
-                this.$nextTick(() => this.focusError('line-' + (this.form.lines.length - 1)));
+                this.activeForm.lines.push(makeLine(this.documentType === 'payment-notice' ? { priceBasis: 'included' } : {}));
+                this.$nextTick(() => this.focusError('line-' + (this.activeForm.lines.length - 1)));
             },
             removeLine(index) {
-                this.form.lines.splice(index, 1);
-                if (!this.form.lines.length) this.form.lines.push(makeLine());
+                this.activeForm.lines.splice(index, 1);
+                if (!this.activeForm.lines.length) this.activeForm.lines.push(makeLine(this.documentType === 'payment-notice' ? { priceBasis: 'included' } : {}));
                 if (this.activePreview?.row !== null && this.activePreview?.row !== undefined && this.activePreview.row >= index) {
-                    const row = Math.min(Math.max(0, this.activePreview.row - (this.activePreview.row > index ? 1 : 0)), this.form.lines.length - 1);
+                    const row = Math.min(Math.max(0, this.activePreview.row - (this.activePreview.row > index ? 1 : 0)), this.activeForm.lines.length - 1);
                     this.activePreview = { ...this.activePreview, row, label: this.activePreview.label.replace(/^Dòng \d+/, `Dòng ${row + 1}`) };
                 }
             },
             check() {
                 this.message = '';
-                this.errors = core.validate(this.form);
+                this.errors = this.currentDocument.model.validate(this.activeForm);
                 if (!this.errors.length) return true;
                 this.$nextTick(() => { this.$refs.errorSummary?.focus(); this.$refs.errorSummary?.scrollIntoView({ block: 'start' }); });
                 return false;
             },
             exportWord() {
+                this.closeExportMenu(true);
                 if (!this.check()) return;
                 try {
-                    const bytes = core.zip(core.documentEntries(this.form, window.KDOL_QUOTE_TEMPLATE));
+                    const bytes = core.zip(this.currentDocument.model.documentEntries(this.activeForm, this.currentDocument.template));
                     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
                     const url = URL.createObjectURL(blob), link = document.createElement('a');
-                    link.href = url; link.download = core.filename(this.form) + '.docx';
+                    link.href = url; link.download = this.currentDocument.model.filename(this.activeForm) + '.docx';
                     document.body.append(link); link.click(); link.remove();
                     window.setTimeout(() => URL.revokeObjectURL(url), 60000);
                     this.message = 'Đã xuất Word. Kiểm tra nội dung và thực hiện ký số, đóng dấu trước khi phát hành.';
                 } catch (error) { this.message = 'Chưa xuất được Word: ' + error.message; }
             },
             exportPdf() {
+                this.closeExportMenu(true);
                 if (!this.check() || !this.previewReady) return;
-                this.message = 'Chọn “Lưu dưới dạng PDF” trong hộp thoại in; khổ A4, tỉ lệ 100%, tắt đầu trang/chân trang.';
+                this.message = 'Chọn “Lưu dưới dạng PDF” trong hộp thoại in; khổ ' + this.currentDocument.paper + ', tỉ lệ 100%, tắt đầu trang/chân trang.';
                 try { this.$refs.previewFrame.contentWindow.focus(); this.$refs.previewFrame.contentWindow.print(); }
                 catch { this.message = 'Trình duyệt chưa mở được hộp thoại in. Hãy thử lại trên Chrome hoặc Edge.'; }
             },
@@ -163,6 +281,19 @@
                 finally { window.clearTimeout(timeout); }
             }
         },
-        mounted() { this.loadCatalog(); }
+        mounted() {
+            this.loadCatalog();
+            document.addEventListener('pointerdown', this.dismissExportMenu);
+            window.addEventListener('resize', this.handlePreviewResize);
+            if (typeof ResizeObserver !== 'undefined') {
+                previewResizeObserver = new ResizeObserver(this.handlePreviewResize);
+                previewResizeObserver.observe(this.$refs.previewFrame);
+            }
+        },
+        beforeUnmount() {
+            document.removeEventListener('pointerdown', this.dismissExportMenu);
+            window.removeEventListener('resize', this.handlePreviewResize);
+            previewResizeObserver?.disconnect();
+        }
     }).mount('#quotation-app');
 })();

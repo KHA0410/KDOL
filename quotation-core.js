@@ -140,6 +140,7 @@
         return output;
     }
     function filename(form) { return ('Bao_gia_' + (form.quoteNumber || form.customerName || 'VNPT') + '_' + form.date).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 150); }
-    const api = { defaults, blankLine, calculateLine, totals, validate, preview, documentEntries, zip, filename, money, escape };
+    const api = { defaults, blankLine, calculateLine, totals, validate, preview, documentEntries, zip, filename, money, escape,
+        render: { fill, xmlText, htmlText, htmlField, previewFocusCss } };
     if (typeof module === 'object' && module.exports) module.exports = api; else root.KDOL_QUOTATION = api;
 })(globalThis);

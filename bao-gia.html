@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Lập báo giá | KDOL</title>
+    <title>Soạn văn bản | KDOL</title>
     <link rel="icon" href="assets/kdol-icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="styles.css?v=20261130-quote-follow">
+    <link rel="stylesheet" href="styles.css?v=20261130-preview-zoom">
     <script defer src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script defer src="data-source.js"></script>
     <script defer src="quotation-plans.js"></script>
@@ -25,24 +25,44 @@
     <script defer src="cloud-data.js"></script>
     <script defer src="cloud-pricing.js"></script>
     <script defer src="leased-line-data.js"></script>
-    <script defer src="quotation-template.js?v=20261130-format2"></script>
-    <script defer src="quotation-core.js?v=20261130-preview-follow"></script>
+    <script defer src="quotation-template.js?v=20261130-documents"></script>
+    <script defer src="quotation-core.js?v=20261130-documents"></script>
+    <script defer src="payment-notice-template.js?v=20261130-1"></script>
+    <script defer src="payment-notice-core.js?v=20261130-fixed-bank"></script>
+    <script defer src="document-types.js?v=20261130-1"></script>
     <script defer src="quotation-catalog.js"></script>
-    <script defer src="quotation-page.js?v=20261130-preview-follow"></script>
+    <script defer src="quotation-page.js?v=20261130-preview-zoom"></script>
 </head>
 <body class="kdol-quote-body">
     <div id="quotation-app" v-cloak>
         <header class="kdol-quote-header">
             <a class="kdol-quote-brand" href="index.html">KDOL</a>
-            <div class="kdol-quote-header-title"><h1>Lập báo giá</h1><p>Mẫu KHTCDN · QĐ 289</p></div>
-            <div class="kdol-quote-export-actions">
-                <button type="button" class="kdol-quote-button kdol-quote-button--light" @click="exportWord">Xuất Word</button>
-                <button type="button" class="kdol-quote-button kdol-quote-button--light" @click="exportPdf" :disabled="!previewReady">PDF / In</button>
+            <div class="kdol-quote-header-title"><h1>Soạn văn bản</h1><p>{{ currentDocument.subtitle }}</p></div>
+            <div class="kdol-quote-header-tools">
+                <label class="kdol-document-type" for="document-type">Loại văn bản
+                    <select id="document-type" v-model="documentType"><option v-for="type in documentTypes" :key="type.id" :value="type.id">{{ type.name }}</option></select>
+                </label>
+                <div ref="exportMenu" class="kdol-quote-export-actions" @keydown="handleExportMenuKeys">
+                    <button ref="exportTrigger" id="document-export-trigger" type="button" class="kdol-export-trigger" @click="toggleExportMenu" :aria-expanded="showExportMenu" aria-haspopup="menu" aria-controls="document-export-menu" aria-label="Xuất văn bản" title="Xuất văn bản">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div v-if="showExportMenu" id="document-export-menu" class="kdol-export-menu" role="menu" aria-labelledby="document-export-trigger">
+                        <p class="kdol-export-menu-title" role="presentation">Xuất văn bản</p>
+                        <button type="button" role="menuitem" tabindex="-1" class="kdol-export-item" aria-label="Xuất Word" @click="exportWord">
+                            <span class="kdol-export-item-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"/></svg></span>
+                            <span><strong>Word</strong><small>Tệp .docx, có thể chỉnh sửa</small></span>
+                        </button>
+                        <button type="button" role="menuitem" tabindex="-1" class="kdol-export-item" aria-label="PDF / In" @click="exportPdf" :disabled="!previewReady">
+                            <span class="kdol-export-item-icon kdol-export-item-icon--pdf" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7zM17 11h.01"/></svg></span>
+                            <span><strong>PDF / In</strong><small>Lưu PDF hoặc in văn bản</small></span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </header>
         <main class="kdol-quote-layout">
-            <form class="kdol-quote-editor" @submit.prevent="exportWord" @focusin="followInput" @click="followInput" novalidate>
-                <p class="kdol-quote-intro">Điền thông tin, thêm dịch vụ và kiểm tra bản xem trước. Các mục có dấu <strong>*</strong> cần hoàn tất trước khi xuất.</p>
+            <form v-if="documentType === 'quotation'" class="kdol-quote-editor" @submit.prevent="exportWord" @focusin="followInput" @click="followInput" novalidate>
                 <div v-if="errors.length" class="kdol-quote-errors" role="alert" tabindex="-1" ref="errorSummary">
                     <strong>Cần bổ sung thông tin</strong>
                     <ul><li v-for="(error, i) in errors" :key="i"><a :href="'#quote-' + error.field" @click.prevent="focusError(error.field)">{{ error.message }}</a></li></ul>
@@ -114,17 +134,86 @@
                         <label class="kdol-quote-field" for="quote-directorName">Họ tên giám đốc *<input id="quote-directorName" v-model="form.directorName" required :aria-invalid="hasError('directorName')"></label>
                         <label class="kdol-quote-field kdol-quote-field--wide" for="quote-extraNotes">Các lưu ý khác<textarea id="quote-extraNotes" v-model="form.extraNotes" rows="4" placeholder="Điều kiện dịch vụ, thiết bị chưa bao gồm, thời gian triển khai…"></textarea></label>
                     </div>
-                    <p class="kdol-quote-hint">Theo mẫu, báo giá cần được ký số và đóng dấu của lãnh đạo đơn vị bán hàng. File xuất dành để kiểm tra và ký phát hành.</p>
+                </fieldset>
+            </form>
+            <form v-else class="kdol-quote-editor" @submit.prevent="exportWord" @focusin="followInput" @click="followInput" novalidate>
+                <div v-if="errors.length" class="kdol-quote-errors" role="alert" tabindex="-1" ref="errorSummary">
+                    <strong>Cần bổ sung thông tin</strong><ul><li v-for="(error, i) in errors" :key="i"><a :href="'#quote-' + error.field" @click.prevent="focusError(error.field)">{{ error.message }}</a></li></ul>
+                </div>
+                <p v-if="message" class="kdol-quote-message" role="status">{{ message }}</p>
+                <fieldset class="kdol-quote-section"><legend>Thông tin thông báo</legend>
+                    <div class="kdol-quote-fields">
+                        <label class="kdol-quote-field" for="quote-documentNumber">Số thông báo *<input id="quote-documentNumber" v-model="noticeForm.documentNumber" required :aria-invalid="hasError('documentNumber')"></label>
+                        <label class="kdol-quote-field" for="quote-date">Ngày thông báo *<input id="quote-date" v-model="noticeForm.date" type="date" required :aria-invalid="hasError('date')"></label>
+                        <label class="kdol-quote-field kdol-quote-field--wide" for="quote-serviceName">Dịch vụ cần thanh toán *<input id="quote-serviceName" v-model="noticeForm.serviceName" required :aria-invalid="hasError('serviceName')" placeholder="Internet, truyền hình, hóa đơn điện tử…"></label>
+                    </div>
+                </fieldset>
+                <fieldset class="kdol-quote-section"><legend>Khách hàng và hợp đồng</legend>
+                    <div class="kdol-quote-fields">
+                        <label class="kdol-quote-field kdol-quote-field--wide" for="quote-customerName">Kính gửi *<input id="quote-customerName" v-model="noticeForm.customerName" required :aria-invalid="hasError('customerName')" placeholder="Tên đầy đủ của khách hàng"></label>
+                        <label class="kdol-quote-field kdol-quote-field--wide" for="quote-customerAddress">Địa chỉ giao dịch *<textarea id="quote-customerAddress" v-model="noticeForm.customerAddress" rows="2" required :aria-invalid="hasError('customerAddress')"></textarea></label>
+                        <label class="kdol-quote-field" for="quote-taxCode">Mã số thuế *<input id="quote-taxCode" v-model="noticeForm.taxCode" required :aria-invalid="hasError('taxCode')"></label>
+                        <label class="kdol-quote-field" for="quote-contractNumber">Số hợp đồng *<input id="quote-contractNumber" v-model="noticeForm.contractNumber" required :aria-invalid="hasError('contractNumber')"></label>
+                        <label class="kdol-quote-field" for="quote-paymentCode">Mã thanh toán / username *<input id="quote-paymentCode" v-model="noticeForm.paymentCode" required :aria-invalid="hasError('paymentCode')"></label>
+                        <label class="kdol-quote-field" for="quote-customerPaymentPhone">SĐT phụ trách thanh toán *<input id="quote-customerPaymentPhone" v-model="noticeForm.customerPaymentPhone" type="tel" required :aria-invalid="hasError('customerPaymentPhone')"></label>
+                    </div>
+                </fieldset>
+                <fieldset id="quote-lines" class="kdol-quote-section" tabindex="-1"><legend>Khoản thanh toán</legend>
+                    <div class="kdol-quote-picker">
+                        <div class="kdol-quote-fields">
+                            <label class="kdol-quote-field" for="quote-service">Dịch vụ<select id="quote-service" v-model="service"><option value="">Tất cả dịch vụ</option><option v-for="name in services" :key="name">{{ name }}</option></select></label>
+                            <label class="kdol-quote-field" for="quote-search">Tìm gói<input id="quote-search" v-model="query" type="search" placeholder="Tên gói, kỳ hạn, khu vực…"></label>
+                            <label class="kdol-quote-field kdol-quote-field--wide" for="quote-package">Chọn gói<select id="quote-package" v-model="selectedPackage"><option value="">Chọn gói để điền nội dung và giá</option><option v-for="plan in matchingPackages" :key="plan.id" :value="plan.id">{{ plan.label }} · {{ money(plan.unitPrice) }}đ {{ plan.priceBasis === 'included' ? '(đã VAT)' : '(chưa VAT)' }}</option></select></label>
+                        </div>
+                        <div class="kdol-quote-row-actions"><button class="kdol-quote-button" type="button" @click="addPackage" :disabled="!selectedPackage">Thêm gói đã chọn</button><button class="kdol-quote-button kdol-quote-button--secondary" type="button" @click="addManual">Tự nhập nội dung</button></div>
+                        <p class="kdol-quote-hint" role="status">{{ catalogStatus }} · {{ matchingPackages.length }} lựa chọn.</p>
+                    </div>
+                    <article v-for="(line, index) in noticeForm.lines" :key="line.key" :id="'quote-line-' + index" :data-preview-row="index" class="kdol-quote-line" tabindex="-1" :aria-label="'Khoản ' + (index + 1)">
+                        <div class="kdol-quote-line-heading"><strong>Khoản {{ index + 1 }}</strong><button class="kdol-quote-remove" type="button" @click="removeLine(index)" :aria-label="'Xóa khoản ' + (index + 1)">Xóa</button></div>
+                        <div class="kdol-quote-fields">
+                            <label class="kdol-quote-field kdol-quote-field--wide">Tên gói / nội dung *<textarea v-model="line.description" data-preview-field="description" rows="2" required></textarea></label>
+                            <label class="kdol-quote-field">Số lượng *<input v-model="line.quantity" data-preview-field="quantity" type="number" min="0.001" step="any" required></label>
+                            <label class="kdol-quote-field">Đơn giá nhập (đ) *<input v-model="line.unitPrice" data-preview-field="unitPrice" type="number" min="0" step="any" required></label>
+                            <label class="kdol-quote-field">Cơ sở giá<select v-model="line.priceBasis" data-preview-field="priceBasis" aria-label="Cơ sở giá"><option value="included">Đã gồm VAT</option><option value="excluded">Chưa gồm VAT</option></select></label>
+                            <label class="kdol-quote-field">VAT<select v-model.number="line.taxRate" data-preview-field="taxRate" aria-label="VAT"><option :value="0">0%</option><option :value="5">5%</option><option :value="8">8%</option><option :value="10">10%</option></select></label>
+                            <div class="kdol-quote-line-total kdol-quote-field--wide">Số tiền thanh toán<strong>{{ lineResult(line) ? money(lineResult(line).gross) + ' đ' : '—' }}</strong></div>
+                        </div>
+                    </article>
+                    <button class="kdol-quote-button kdol-quote-button--secondary" type="button" @click="addManual">Thêm khoản thanh toán</button>
+                    <dl class="kdol-quote-totals" aria-live="polite"><div><dt>Tổng thanh toán (đã gồm VAT)</dt><dd>{{ total ? money(total.gross) + ' đ' : '—' }}</dd></div></dl>
+                    <label class="kdol-quote-check"><input type="checkbox" v-model="noticeForm.customAmountWords" data-preview-field="customAmountWords" @change="noticeForm.customAmountWords && !noticeForm.amountWords && (noticeForm.amountWords = noticeAmountWords)">Nhập số tiền bằng chữ thủ công</label>
+                    <label class="kdol-quote-field" for="quote-amountWords">Số tiền bằng chữ<textarea v-if="noticeForm.customAmountWords" id="quote-amountWords" v-model="noticeForm.amountWords" rows="3" :aria-invalid="hasError('amountWords')"></textarea><textarea v-else id="quote-amountWords" :value="noticeAmountWords" rows="3" readonly></textarea></label>
+                </fieldset>
+                <fieldset class="kdol-quote-section"><legend>Liên hệ, lưu văn bản và người ký</legend>
+                    <div class="kdol-quote-fields">
+                        <label class="kdol-quote-field kdol-quote-field--wide" for="quote-contactName">Tên nhân viên *<input id="quote-contactName" v-model="noticeForm.contactName" required :aria-invalid="hasError('contactName')"></label>
+                        <label class="kdol-quote-field" for="quote-contactPhone">Điện thoại *<input id="quote-contactPhone" v-model="noticeForm.contactPhone" type="tel" required :aria-invalid="hasError('contactPhone')"></label>
+                        <label class="kdol-quote-field" for="quote-contactEmail">Email *<input id="quote-contactEmail" v-model="noticeForm.contactEmail" type="email" required :aria-invalid="hasError('contactEmail')"></label>
+                        <label class="kdol-quote-field" for="quote-archiveOfficer">Chuyên viên lưu văn bản<input id="quote-archiveOfficer" v-model="noticeForm.archiveOfficer" placeholder="Mặc định dùng tên nhân viên liên hệ"></label>
+                        <label class="kdol-quote-field" for="quote-eofficeNumber">Số eOffice<input id="quote-eofficeNumber" v-model="noticeForm.eofficeNumber"></label>
+                        <label class="kdol-quote-field kdol-quote-field--wide" for="quote-signingAuthority">Dòng ủy quyền ký *<input id="quote-signingAuthority" v-model="noticeForm.signingAuthority" required :aria-invalid="hasError('signingAuthority')"></label>
+                        <label class="kdol-quote-field" for="quote-signerTitle">Chức danh người ký *<input id="quote-signerTitle" v-model="noticeForm.signerTitle" required :aria-invalid="hasError('signerTitle')"></label>
+                        <label class="kdol-quote-field" for="quote-signerName">Họ tên người ký *<input id="quote-signerName" v-model="noticeForm.signerName" required :aria-invalid="hasError('signerName')"></label>
+                    </div>
                 </fieldset>
             </form>
             <section class="kdol-quote-preview" aria-labelledby="quote-preview-title">
-                <div class="kdol-quote-preview-heading"><h2 id="quote-preview-title">Xem trước</h2><span>A4 · Times New Roman · 13 pt</span></div>
+                <div class="kdol-quote-preview-heading">
+                    <h2 id="quote-preview-title">Xem trước</h2><span>{{ currentDocument.paper }} · {{ currentDocument.typography }}</span>
+                    <div class="kdol-preview-toolbar" role="group" aria-label="Thu phóng bản xem trước">
+                        <div class="kdol-preview-zoom">
+                            <button type="button" class="kdol-preview-zoom-step" @click="setPreviewZoom(previewZoom - 10)" :disabled="!previewReady || previewZoom <= 25" aria-label="Thu nhỏ bản xem trước" title="Thu nhỏ"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+                            <button type="button" class="kdol-preview-zoom-value" @click="setPreviewZoom(100)" :disabled="!previewReady" aria-label="Đặt lại thu phóng 100%" title="Về kích thước 100%">{{ previewZoom }}%</button>
+                            <button type="button" class="kdol-preview-zoom-step" @click="setPreviewZoom(previewZoom + 10)" :disabled="!previewReady || previewZoom >= 200" aria-label="Phóng to bản xem trước" title="Phóng to"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+                        </div>
+                        <button type="button" class="kdol-preview-fit" @click="fitPreviewToWidth" :disabled="!previewReady" :aria-pressed="previewFit" title="Vừa chiều rộng khung xem trước"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16M20 4v16M8 12h8M10 9l-3 3 3 3M14 9l3 3-3 3"/></svg>Vừa khung</button>
+                    </div>
+                </div>
                 <p v-if="activePreview" class="kdol-quote-preview-location" role="status">Đang soạn: {{ activePreview.label }}</p>
-                <p class="kdol-quote-hint">PDF: mở “PDF / In”, chọn “Lưu dưới dạng PDF”, khổ A4, tỉ lệ 100% và tắt đầu trang/chân trang của trình duyệt.</p>
-                <iframe ref="previewFrame" title="Bản xem trước báo giá" :srcdoc="previewHtml" sandbox="allow-same-origin allow-modals" @load="onPreviewLoad"></iframe>
+                <iframe ref="previewFrame" :title="'Bản xem trước ' + currentDocument.name.toLocaleLowerCase('vi')" :srcdoc="previewHtml" sandbox="allow-same-origin allow-modals" @load="onPreviewLoad"></iframe>
             </section>
         </main>
     </div>
-    <noscript>Vui lòng bật JavaScript để lập và xuất báo giá.</noscript>
+    <noscript>Vui lòng bật JavaScript để soạn và xuất văn bản.</noscript>
 </body>
 </html>

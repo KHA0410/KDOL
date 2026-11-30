@@ -16,6 +16,41 @@ W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 NS = {'w': W}
 ET.register_namespace('w', W)
 ET.register_namespace('r', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships')
+PARAGRAPH_STYLES = {}
+DEFAULT_STYLE = None
+
+
+def configure_styles(styles):
+    global PARAGRAPH_STYLES, DEFAULT_STYLE
+    root = ET.fromstring(styles)
+    PARAGRAPH_STYLES = {style.get(f'{{{W}}}styleId'): style for style in root.findall('w:style', NS)}
+    DEFAULT_STYLE = next((key for key, style in PARAGRAPH_STYLES.items() if style.get(f'{{{W}}}type') == 'paragraph' and style.get(f'{{{W}}}default') == '1'), None)
+
+
+def merge_properties(base, override):
+    result = deepcopy(base) if base is not None else ET.Element(f'{{{W}}}pPr')
+    if override is not None:
+        result.attrib.update(override.attrib)
+        for child in override:
+            existing = result.find(child.tag)
+            if existing is None:
+                result.append(deepcopy(child))
+            else:
+                index = list(result).index(existing)
+                result.remove(existing)
+                result.insert(index, merge_properties(existing, child))
+    return result
+
+
+def inherited_properties(style_id, name, seen=None):
+    seen = set() if seen is None else seen
+    style = PARAGRAPH_STYLES.get(style_id)
+    if style is None or style_id in seen:
+        return None
+    seen.add(style_id)
+    parent = style.find('w:basedOn', NS)
+    base = inherited_properties(parent.get(f'{{{W}}}val'), name, seen) if parent is not None else None
+    return merge_properties(base, style.find('w:' + name, NS))
 
 
 def text(node):
@@ -85,6 +120,15 @@ def value(node, path, attr='val', default=None):
 
 
 def paragraph_html(p):
+    p = deepcopy(p)
+    style_id = value(p, 'w:pPr/w:pStyle', default=DEFAULT_STYLE)
+    inherited = inherited_properties(style_id, 'pPr')
+    direct = p.find('w:pPr', NS)
+    effective = merge_properties(inherited, direct)
+    effective.tag = f'{{{W}}}pPr'
+    if direct is not None:
+        p.remove(direct)
+    p.insert(0, effective)
     css = []
     align = value(p, 'w:pPr/w:jc')
     if align:
@@ -96,6 +140,13 @@ def paragraph_html(p):
     indent = value(p, 'w:pPr/w:ind', 'left')
     if indent:
         css.append(f'margin-left:{int(indent) / 20:g}pt')
+    right = value(p, 'w:pPr/w:ind', 'right')
+    if right:
+        css.append(f'margin-right:{int(right) / 20:g}pt')
+    if not p.findall('w:r', NS):
+        size = value(p, 'w:pPr/w:rPr/w:sz')
+        if size:
+            css.append(f'font-size:{int(size) / 2:g}pt')
     first = value(p, 'w:pPr/w:ind', 'firstLine')
     hanging = value(p, 'w:pPr/w:ind', 'hanging')
     if first or hanging:
@@ -104,8 +155,14 @@ def paragraph_html(p):
     rule = value(p, 'w:pPr/w:spacing', 'lineRule', 'auto')
     if line:
         css.append(f'line-height:{int(line) / 240:g}' if rule == 'auto' else f'line-height:{int(line) / 20:g}pt')
-    if p.find('w:pPr/w:keepNext', NS) is not None:
+    if p.find('w:pPr/w:keepNext', NS) is not None and value(p, 'w:pPr/w:keepNext', default='1') not in ['0', 'false', 'off']:
         css.append('break-after:avoid')
+    if p.find('w:pPr/w:keepLines', NS) is not None and value(p, 'w:pPr/w:keepLines', default='1') not in ['0', 'false', 'off']:
+        css.append('break-inside:avoid')
+    if p.find('w:pPr/w:pageBreakBefore', NS) is not None and value(p, 'w:pPr/w:pageBreakBefore', default='1') not in ['0', 'false', 'off']:
+        css.append('break-before:page')
+    if value(p, 'w:pPr/w:widowControl') in ['0', 'false', 'off']:
+        css.extend(['orphans:1', 'widows:1'])
     segments = ['']
     for run in p.findall('w:r', NS):
         style = []
@@ -122,6 +179,9 @@ def paragraph_html(p):
         size = value(run, 'w:rPr/w:sz')
         if size and vertical not in ['superscript', 'subscript']:
             style.append(f'font-size:{int(size) / 2:g}pt')
+        letter_spacing = value(run, 'w:rPr/w:spacing')
+        if letter_spacing:
+            style.append(f'letter-spacing:{int(letter_spacing) / 20:g}pt')
         for child in run:
             if child.tag == f'{{{W}}}tab':
                 segments.append('')
@@ -183,7 +243,14 @@ def table_html(table, pricing=False):
         body = '<thead>' + rows[0] + '</thead><tbody>' + ''.join(rows[1:]) + '</tbody>'
     else:
         body = '<tbody>' + ''.join(rows) + '</tbody>'
-    return f'<table class="{cls}" data-bordered="{str(bordered).lower()}"><colgroup>{cols}</colgroup>{body}</table>'
+    table_style = ''
+    width = value(table, 'w:tblPr/w:tblW', 'w')
+    if width and int(width) > 0 and value(table, 'w:tblPr/w:tblW', 'type') == 'dxa':
+        points = int(width) / 20
+        table_style = f'width:{points:g}pt'
+        if value(table, 'w:tblPr/w:jc') == 'center':
+            table_style += f';margin-left:calc(50% - {points / 2:g}pt)'
+    return f'<table class="{cls}" style="{table_style}" data-bordered="{str(bordered).lower()}"><colgroup>{cols}</colgroup>{body}</table>'
 
 
 def document_css(root, styles):
@@ -194,7 +261,9 @@ def document_css(root, styles):
     margin_css = ' '.join(f'{margin:g}pt' for margin in margins)
     defaults = ET.fromstring(styles).find('w:docDefaults/w:rPrDefault/w:rPr', NS)
     font = value(defaults, 'w:rFonts', 'ascii', 'Times New Roman')
-    size = int(value(defaults, 'w:sz', default='26')) / 2
+    default_style = inherited_properties(DEFAULT_STYLE, 'rPr')
+    default_size = value(default_style, 'w:sz', default='26') if default_style is not None else '26'
+    size = int(value(defaults, 'w:sz', default=default_size)) / 2
     return (
         f'@page{{size:{width:g}pt {height:g}pt;margin:{margin_css}}}'
         '*{box-sizing:border-box}html{background:#e5e7eb}'
@@ -212,6 +281,7 @@ def document_css(root, styles):
 
 def prepare(source):
     with ZipFile(source) as archive:
+        configure_styles(archive.read('word/styles.xml'))
         root = ET.fromstring(archive.read('word/document.xml'))
         body = root.find('w:body', NS)
         nodes = list(body)
