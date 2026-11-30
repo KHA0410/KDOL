@@ -62,6 +62,12 @@ def table(original, generated, label, counters, row_pairs=None):
         for cell_index, (a, b) in enumerate(zip(source_cells, target_cells)):
             compare(a.find('w:tcPr', NS), b.find('w:tcPr', NS), f'{label} cell {cell_index}', counters)
             pa, pb = a.findall('w:p', NS), b.findall('w:p', NS)
+            if label == 'table 21' and cell_index == 1:
+                # The user added a second signature title. It must reuse the
+                # original heading's properties; the original lines still match.
+                assert len(pb) == len(pa) + 1
+                paragraph(pa[0], pb[1], 'added signature title', counters)
+                pb = [pb[0], *pb[2:]]
             assert len(pa) == len(pb)
             for left, right in zip(pa, pb):
                 paragraph(left, right, f'{label} row {index} cell {cell_index}', counters)
@@ -71,7 +77,9 @@ def verify(source_path):
     raw = subprocess.check_output(['node', '-e', "process.stdout.write(JSON.stringify(require('./quotation-template.js')))"], cwd=ROOT)
     template = json.loads(raw.decode('utf-8'))
     # Placeholder row markers are not part of WordprocessingML; compare the retained structure.
-    xml = template['entries']['word/document.xml']
+    # The user-authorized one-line header adds a fitted-width run only when
+    # needed. Audit the unchanged base formatting before that optional property.
+    xml = template['entries']['word/document.xml'].replace('{{SALES_UNIT_FIT}}', '')
     for token in ['{{ROWS}}', '{{TAXES}}', '{{ANNEX}}']:
         xml = xml.replace(token, '')
     xml = xml.replace('{{EXTRA_NOTE}}', template['extraNoteXml'])

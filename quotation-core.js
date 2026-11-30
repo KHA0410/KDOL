@@ -9,10 +9,10 @@
     };
     const blankLine = () => ({ description: '', unit: 'Gói', quantity: 1, unitPrice: '', taxRate: 10, priceBasis: 'excluded', note: '', wired: false });
     function defaults() {
-        return { salesUnit: '', unitCode: '', quoteNumber: '', date: today(), subject: '', customerName: '', customerAddress: '',
+        return { salesUnit: 'TRUNG TÂM CHĂM SÓC KHÁCH HÀNG', unitCode: 'CSKH', quoteNumber: '', documentCode: 'BG', date: today(), subject: '', customerName: '', customerAddress: '',
             installationAddresses: '', omitInstallationAddress: false, framework: false, taxCode: '', recipientName: '', recipientPhone: '', recipientEmail: '',
             contactName: '', contactPhone: '', contactEmail: '', validDays: 30, territory: 'TP. Hồ Chí Minh', nationwideReference: '',
-            directorUnit: '', directorName: '', extraNotes: '', lines: [blankLine()] };
+            archiveUnit: 'VT, ĐVBH', archiveOfficer: '', signingPrefix: 'TUQ.', signerTitle: 'PHÓ GIÁM ĐỐC', directorUnit: '', directorName: '', extraNotes: '', lines: [blankLine()] };
     }
     function calculateLine(line) {
         const quantity = Number(line.quantity), price = Number(line.unitPrice), rate = Number(line.taxRate);
@@ -39,11 +39,12 @@
     }
     function validate(form) {
         const errors = [];
-        const fields = { salesUnit: 'Đơn vị bán hàng', unitCode: 'Mã đơn vị', quoteNumber: 'Số báo giá', subject: 'Sản phẩm, dịch vụ hoặc giải pháp',
+        const fields = { salesUnit: 'Đơn vị bán hàng', unitCode: 'Mã đơn vị', quoteNumber: 'Số báo giá', archiveUnit: 'Đơn vị lưu văn bản', subject: 'Sản phẩm, dịch vụ hoặc giải pháp',
             customerName: 'Kính gửi', customerAddress: 'Địa chỉ giao dịch', taxCode: 'Mã số thuế', recipientName: 'Tên người nhận',
             recipientPhone: 'Điện thoại người nhận', recipientEmail: 'Email người nhận', contactName: 'Tên đầu mối VNPT',
-            contactPhone: 'Điện thoại đầu mối', contactEmail: 'Email VNPT', directorName: 'Họ tên giám đốc' };
+            contactPhone: 'Điện thoại đầu mối', contactEmail: 'Email VNPT', signerTitle: 'Chức danh người ký', directorName: 'Họ tên người ký' };
         for (const [key, label] of Object.entries(fields)) if (!String(form[key] ?? '').trim()) errors.push({ field: key, message: `Vui lòng nhập ${label.toLocaleLowerCase('vi')}.` });
+        if (!documentCode(form)) errors.push({ field: 'documentCode', message: 'Vui lòng nhập ký hiệu văn bản sau dấu /.' });
         for (const key of ['recipientEmail', 'contactEmail']) {
             if (form[key] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form[key])) errors.push({ field: key, message: 'Địa chỉ email chưa hợp lệ.' });
         }
@@ -68,10 +69,31 @@
     const htmlField = (value, key) => `<span data-quote-field="${key}">${htmlText(value)}</span>`;
     // The focus marker is visible only on screen; it cannot change the printed PDF.
     const previewFocusCss = '@media screen{.quote-preview-active{background:#dbeafe;outline:2px solid #2563eb;outline-offset:2px;border-radius:2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}.quote-preview-active:empty{display:inline-block;min-width:1.5ch;min-height:1em;vertical-align:baseline}}@media print{.quote-empty-anchor{display:none}}';
+    const documentCode = form => String(form.documentCode ?? 'BG').trim().replace(/^\/+/, '').trim();
+    let headerMeasureContext;
+    function headerUnit(form, template) {
+        const text = String(form.salesUnit || '');
+        const layout = template.salesUnitLayout;
+        if (!headerMeasureContext && root.document) headerMeasureContext = root.document.createElement('canvas').getContext('2d');
+        if (headerMeasureContext) headerMeasureContext.font = `bold ${layout.fontPoints}pt "Times New Roman", Times, serif`;
+        // Browser font metrics match the rendered text. Native Word fits long runs
+        // to the same width; the fallback also supports exports without a DOM.
+        const measured = headerMeasureContext ? headerMeasureContext.measureText(text).width * 0.75 : text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').length * layout.fontPoints * 0.65;
+        const available = layout.widthTwips / 20;
+        const width = Math.min(available, measured);
+        const scale = measured > available ? available / measured : 1;
+        return {
+            html: `<span data-quote-field="salesUnit" style="display:inline-block;white-space:nowrap;text-align:left;width:${width.toFixed(3)}pt"><span style="display:inline-block;white-space:pre;font-weight:bold;text-decoration:underline;transform-origin:left center;transform:scaleX(${scale.toFixed(6)})">${htmlText(text)}</span></span>`,
+            xml: scale < 1 ? `<w:fitText w:val="${layout.widthTwips}"/>` : ''
+        };
+    }
     function values(form) {
         const [year, month, day] = String(form.date).split('-');
         const addresses = form.installationAddresses.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-        return { ...form, year, month, day, total: money(totals(form)?.gross ?? 0),
+        const signingPrefix = String(form.signingPrefix ?? 'TUQ.').trim();
+        return { ...form, documentCode: documentCode(form), year, month, day, total: money(totals(form)?.gross ?? 0),
+            archiveUnit: String(form.archiveUnit ?? 'VT, ĐVBH').trim(), archiveOfficer: String(form.archiveOfficer || '').trim() || form.contactName,
+            signingPrefix: signingPrefix ? signingPrefix + ' ' : '',
             installationSummary: addresses.length > 1 ? 'Theo phụ lục địa chỉ lắp đặt / sử dụng đính kèm.' : addresses[0] || (form.framework ? 'Theo chính sách khung; xác định khi triển khai.' : 'Không áp dụng đối với dịch vụ không có dây.'),
             extraNotes: form.extraNotes.trim(),
             territory: form.territory === 'toàn quốc' && form.nationwideReference.trim() ? `toàn quốc (theo ${form.nationwideReference.trim()})` : form.territory };
@@ -84,9 +106,9 @@
         if (form.omitInstallationAddress) return '';
         const addresses = form.installationAddresses.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
         if (addresses.length < 2) return '';
-        if (!xml) return '<section class="quote-annex" data-quote-field="installationAddresses"><h2>PHỤ LỤC ĐỊA CHỈ LẮP ĐẶT / SỬ DỤNG</h2><p>Kèm theo báo giá số ' + htmlText(form.quoteNumber) + '/BG-VNPT.TPHCM-' + htmlText(form.unitCode) + '</p>' + addresses.map((address, i) => '<p>' + (i + 1) + '. ' + htmlText(address) + '</p>').join('') + '</section>';
+        if (!xml) return '<section class="quote-annex" data-quote-field="installationAddresses"><h2>PHỤ LỤC ĐỊA CHỈ LẮP ĐẶT / SỬ DỤNG</h2><p>Kèm theo báo giá số ' + htmlText(form.quoteNumber) + '/' + htmlText(documentCode(form)) + '-VNPT.TPHCM-' + htmlText(form.unitCode) + '</p>' + addresses.map((address, i) => '<p>' + (i + 1) + '. ' + htmlText(address) + '</p>').join('') + '</section>';
         const p = text => '<w:p><w:r><w:rPr><w:color w:val="000000"/></w:rPr><w:t xml:space="preserve">' + xmlText(text) + '</w:t></w:r></w:p>';
-        return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + p('PHỤ LỤC ĐỊA CHỈ LẮP ĐẶT / SỬ DỤNG') + p(`Kèm theo báo giá số ${form.quoteNumber}/BG-VNPT.TPHCM-${form.unitCode}`) + addresses.map((address, i) => p(`${i + 1}. ${address}`)).join('');
+        return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + p('PHỤ LỤC ĐỊA CHỈ LẮP ĐẶT / SỬ DỤNG') + p(`Kèm theo báo giá số ${form.quoteNumber}/${documentCode(form)}-VNPT.TPHCM-${form.unitCode}`) + addresses.map((address, i) => p(`${i + 1}. ${address}`)).join('');
     }
     function visibleTemplate(source, form, xml) {
         if (!form.omitInstallationAddress) return source;
@@ -97,9 +119,10 @@
         const rows = form.lines.map((line, i) => fill(template.lineHtml, lineValues(line, i), htmlField).replace(/^<tr\b/, `<tr data-quote-row="${i}"`)).join('');
         const taxes = (totals(form)?.taxes || []).map(tax => fill(template.taxHtml, { rate: tax.rate, taxAmount: money(tax.amount) }, htmlField).replace(/^<tr\b/, `<tr data-quote-tax-rate="${tax.rate}"`)).join('');
         const fields = values(form);
+        const header = headerUnit(form, template);
         // Replace each template token once; user content is escaped and never interpreted as a token.
         const extraNote = form.extraNotes.trim() ? fill(template.extraNoteHtml, fields, htmlField) : '<span data-quote-field="extraNotes" class="quote-empty-anchor" aria-hidden="true"></span>';
-        const body = visibleTemplate(template.html, form, false).replace(/\{\{(\w+)\}\}/g, (_, key) => ({ ROWS: rows, TAXES: taxes, ANNEX: annex(form, false), EXTRA_NOTE: extraNote })[key] ?? htmlField(fields[key] ?? '', key));
+        const body = visibleTemplate(template.html, form, false).replace(/\{\{(\w+)\}\}/g, (_, key) => ({ ROWS: rows, TAXES: taxes, ANNEX: annex(form, false), EXTRA_NOTE: extraNote, HEADER_SALES_UNIT: header.html })[key] ?? htmlField(fields[key] ?? '', key));
         return '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escape(filename(form)) + '</title><style>' + template.css + previewFocusCss + '</style></head><body><main class="quote-paper">' + body + '</main></body></html>';
     }
     function documentEntries(form, template) {
@@ -108,8 +131,9 @@
         const rows = form.lines.map((line, i) => fill(template.lineXml, lineValues(line, i), xmlText)).join('');
         const taxes = totals(form).taxes.map(tax => fill(template.taxXml, { rate: tax.rate, taxAmount: money(tax.amount) }, xmlText)).join('');
         const fields = values(form);
+        const header = headerUnit(form, template);
         const extraNote = form.extraNotes.trim() ? fill(template.extraNoteXml, fields, xmlText) : '';
-        const xml = visibleTemplate(template.entries['word/document.xml'], form, true).replace(/\{\{(\w+)\}\}/g, (_, key) => ({ ROWS: rows, TAXES: taxes, ANNEX: annex(form, true), EXTRA_NOTE: extraNote })[key] ?? xmlText(fields[key]));
+        const xml = visibleTemplate(template.entries['word/document.xml'], form, true).replace(/\{\{(\w+)\}\}/g, (_, key) => ({ ROWS: rows, TAXES: taxes, ANNEX: annex(form, true), EXTRA_NOTE: extraNote, SALES_UNIT_FIT: header.xml })[key] ?? xmlText(fields[key]));
         return { ...template.entries, 'word/document.xml': xml };
     }
     // A standard, uncompressed ZIP container: DOCX stays native and editable in Word.

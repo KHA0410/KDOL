@@ -291,10 +291,14 @@ def prepare(source):
         body.remove(nodes[0])
         body.remove(nodes[1])
         header = nodes[2].findall('w:tr', NS)
-        replace_placeholder(header[0].findall('w:tc', NS)[0].findall('w:p', NS)[1], '{{salesUnit}}')
+        sales_unit_cell = header[0].findall('w:tc', NS)[0]
+        sales_unit = sales_unit_cell.findall('w:p', NS)[1]
+        replace_placeholder(sales_unit, '{{salesUnit}}')
+        ET.SubElement(sales_unit.find('w:r/w:rPr', NS), 'QUOTE_SALES_UNIT_FIT')
         number = header[1].findall('w:tc', NS)[0].find('w:p', NS)
         replace_text(number, '          ', ' {{quoteNumber}}')
         replace_text(number, '….', '{{unitCode}}')
+        replace_text(number, '/BG-', '/{{documentCode}}-')
         date = header[1].findall('w:tc', NS)[1].find('w:p', NS)
         replace_text(date, 'ngày    tháng    năm', 'ngày {{day}} tháng {{month}} năm {{year}}')
         for index, replacement in {
@@ -323,9 +327,19 @@ def prepare(source):
         price_table.insert(3, ET.Element('QUOTE_ROWS'))
         price_table.insert(4, ET.Element('QUOTE_TAXES'))
         signatures = nodes[21].find('w:tr', NS).findall('w:tc', NS)
-        replace_placeholder(signatures[0].findall('w:p', NS)[2], '{{contactName}}')
-        replace_text(signatures[1].findall('w:p', NS)[0], '……', ' {{directorUnit}}')
-        replace_placeholder(signatures[1].findall('w:p', NS)[2], '{{directorName}}')
+        archive_line = signatures[0].findall('w:p', NS)[2]
+        replace_text(archive_line, 'VT, ĐVBH', '{{archiveUnit}}')
+        replace_placeholder(archive_line, '{{archiveOfficer}}')
+        signer_paragraphs = signatures[1].findall('w:p', NS)
+        # Add the user-requested second title line using the original heading's
+        # centred, bold formatting, retaining all existing signature paragraphs.
+        signer_title = deepcopy(signer_paragraphs[0])
+        replace_text(signer_title, 'GIÁM ĐỐC', '{{signerTitle}}')
+        replace_text(signer_title, '……', '')
+        signatures[1].insert(list(signatures[1]).index(signer_paragraphs[1]), signer_title)
+        replace_text(signer_paragraphs[0], 'GIÁM ĐỐC', '{{signingPrefix}}GIÁM ĐỐC')
+        replace_text(signer_paragraphs[0], '……', ' {{directorUnit}}')
+        replace_placeholder(signer_paragraphs[2], '{{directorName}}')
         for section in root.findall('.//w:sectPr', NS):
             for child in list(section):
                 if child.tag in [f'{{{W}}}headerReference', f'{{{W}}}footerReference']:
@@ -348,6 +362,7 @@ def prepare(source):
         body.insert(note_index, note_marker)
         xml = ET.tostring(root, encoding='unicode').replace('<QUOTE_ROWS />', '{{ROWS}}').replace('<QUOTE_TAXES />', '{{TAXES}}')
         xml = xml.replace('<QUOTE_EXTRA_NOTE />', '{{EXTRA_NOTE}}')
+        xml = xml.replace('<QUOTE_SALES_UNIT_FIT />', '{{SALES_UNIT_FIT}}')
         body.remove(note_marker)
         body.insert(note_index, nodes[17])
         xml = xml.replace('<w:sectPr', '{{ANNEX}}<w:sectPr', 1)
@@ -368,13 +383,14 @@ def prepare(source):
         styles = re.sub(r'(<w:color\b[^>]*w:val=")[^"]+', r'\g<1>000000', styles)
         data = {
             'source': Path(source).name,
+            'salesUnitLayout': {'widthTwips': int(value(sales_unit_cell, 'w:tcPr/w:tcW', 'w')) - 20, 'fontPoints': 13},
             'css': document_css(root, styles),
             'entries': {'[Content_Types].xml': content_types, '_rels/.rels': rels, 'word/document.xml': xml, 'word/styles.xml': styles, 'word/_rels/document.xml.rels': document_rels},
             'lineXml': ET.tostring(line_template, encoding='unicode'),
             'taxXml': ET.tostring(tax_template, encoding='unicode'),
             'extraNoteXml': extra_note_xml,
             'extraNoteHtml': paragraph_html(nodes[17]),
-            'html': ''.join(preview) + '{{ANNEX}}',
+            'html': ''.join(preview).replace('{{salesUnit}}', '{{HEADER_SALES_UNIT}}', 1) + '{{ANNEX}}',
             'lineHtml': row_html(line_template, price_table),
             'taxHtml': row_html(tax_template, price_table),
         }

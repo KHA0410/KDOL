@@ -30,6 +30,77 @@ test('VAT totals retain included prices without taxing them twice, and group mix
     assert.equal(core.calculateLine({ ...quote.lines[0], quantity: 1e20 }), null);
 });
 
+test('quotation defaults to CSKH and its editable document code follows the header and annex', () => {
+    assert.equal(core.defaults().unitCode, 'CSKH');
+    assert.equal(core.defaults().documentCode, 'BG');
+    const form = { ...validQuote(), unitCode: 'CSKH', documentCode: '/BC' };
+    for (const output of [core.preview(form, template), core.documentEntries(form, template)['word/document.xml']]) {
+        const plain = output.replace(/<[^>]*>/g, '');
+        assert.equal((plain.match(/123\/BC-VNPT\.TPHCM-CSKH/g) || []).length, 2);
+        assert.equal(plain.includes('/BG-VNPT'), false);
+        assert.equal(plain.includes('//BC'), false);
+    }
+    assert.ok(core.validate({ ...form, documentCode: ' / ' }).some(error => error.field === 'documentCode'));
+    form.documentCode = '<B&C>';
+    for (const output of [core.preview(form, template), core.documentEntries(form, template)['word/document.xml']]) assert.ok(output.includes('&lt;B&amp;C&gt;'));
+    delete form.documentCode;
+    assert.ok(core.preview(form, template).includes('>BG</span>'));
+});
+
+test('long sales-unit names fit the original header width while short names keep their native run properties', () => {
+    const form = validQuote();
+    form.salesUnit = 'TRUNG TÂM CHĂM SÓC KHÁCH HÀNG';
+    const html = core.preview(form, template);
+    const xml = core.documentEntries(form, template)['word/document.xml'];
+    assert.match(xml, /<w:fitText w:val="3980"\/>/);
+    assert.ok(html.includes('white-space:nowrap'));
+    assert.ok(html.includes('width:199.000pt'));
+    assert.match(html, /transform:scaleX\(0\.\d+\)/);
+    assert.ok(xml.includes(form.salesUnit));
+    form.salesUnit = 'CSKH';
+    assert.equal(core.documentEntries(form, template)['word/document.xml'].includes('<w:fitText'), false);
+});
+
+test('archive unit and officer can be edited separately from the sales contact in preview and Word', () => {
+    const form = validQuote();
+    const outputs = () => [core.preview(form, template), core.documentEntries(form, template)['word/document.xml']];
+    for (const output of outputs()) assert.ok(output.replace(/<[^>]*>/g, '').includes('Lưu: VT, ĐVBH, Trần Thị Bình.'));
+    form.archiveUnit = 'CSKH & KD';
+    form.archiveOfficer = 'Lê Hoàng Phúc';
+    for (const output of outputs()) {
+        const text = output.replace(/<[^>]*>/g, '');
+        assert.ok(text.includes('Lưu: CSKH &amp; KD, Lê Hoàng Phúc.'));
+        assert.equal(text.includes('Lưu: VT,'), false);
+        assert.ok(text.includes('Trần Thị Bình – 0912345678'));
+        assert.equal(text.includes('Lưu: VT, ĐVBH'), false);
+    }
+    assert.ok(core.validate({ ...form, archiveUnit: ' ' }).some(error => error.field === 'archiveUnit'));
+});
+
+test('quotation signature uses editable delegation and signer title on separate lines', () => {
+    const form = { ...validQuote(), directorUnit: 'TT CSKH' };
+    const outputs = () => [core.preview(form, template), core.documentEntries(form, template)['word/document.xml']];
+    for (const output of outputs()) {
+        const text = output.replace(/<[^>]*>/g, '');
+        assert.ok(text.includes('TUQ. GIÁM ĐỐC TT CSKH'));
+        assert.ok(text.indexOf('PHÓ GIÁM ĐỐC') > text.indexOf('TUQ. GIÁM ĐỐC'));
+        assert.ok(text.indexOf('PHÓ GIÁM ĐỐC') < text.indexOf('Ký số, đóng dấu đơn vị bán hàng'));
+        assert.ok(text.includes(form.directorName));
+    }
+    form.signingPrefix = 'KT.';
+    form.signerTitle = 'TRƯỞNG PHÒNG & PHỤ TRÁCH';
+    for (const output of outputs()) {
+        const text = output.replace(/<[^>]*>/g, '');
+        assert.ok(text.includes('KT. GIÁM ĐỐC TT CSKH'));
+        assert.ok(text.includes('TRƯỞNG PHÒNG &amp; PHỤ TRÁCH'));
+        assert.equal(text.includes('TUQ.'), false);
+    }
+    form.signingPrefix = '';
+    assert.deepEqual(core.validate(form), []);
+    assert.equal(core.documentEntries(form, template)['word/document.xml'].includes('TUQ.'), false);
+    assert.ok(core.validate({ ...form, signerTitle: ' ' }).some(error => error.field === 'signerTitle'));
+});
+
 test('export blocks missing required customer details, wired addresses and nationwide references', () => {
     const quote = validQuote();
     assert.deepEqual(core.validate(quote), []);

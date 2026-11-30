@@ -10,7 +10,8 @@
             form.lines = form.lines.map(makeLine);
             const noticeForm = window.KDOL_PAYMENT_NOTICE.defaults();
             noticeForm.lines = noticeForm.lines.map(makeLine);
-            return { form, noticeForm, documentTypes: window.KDOL_DOCUMENT_TYPES, documentType: 'quotation', packages: window.KDOL_QUOTE_CATALOG.build(window.KDOL_QUOTE_PLANS || []), service: '', query: '',
+            const proposalForm = window.KDOL_PAYMENT_PROPOSAL.defaults();
+            return { form, noticeForm, proposalForm, documentTypes: window.KDOL_DOCUMENT_TYPES, documentType: 'quotation', packages: window.KDOL_QUOTE_CATALOG.build(window.KDOL_QUOTE_PLANS || []), service: '', query: '',
                 selectedPackage: '', catalogStatus: 'Đang kiểm tra giá danh mục…', errors: [], message: '', previewReady: false,
                 activePreview: null, previewScroll: { top: 0, left: 0 }, resetPreviewScroll: false, showExportMenu: false,
                 previewZoom: 100, previewFit: false };
@@ -19,13 +20,21 @@
             currentDocument() { return this.documentTypes.find(type => type.id === this.documentType) || this.documentTypes[0]; },
             activeForm() { return this[this.currentDocument.formKey]; },
             noticeAmountWords() { return window.KDOL_PAYMENT_NOTICE.amountInWords(core.totals(this.noticeForm)?.gross); },
-            services() { return [...new Set(this.packages.map(plan => plan.service))]; },
+            documentPackages() { return this.documentType === 'payment-proposal' ? this.packages.filter(plan => /^Internet/.test(plan.service)) : this.packages; },
+            services() { return [...new Set(this.documentPackages.map(plan => plan.service))]; },
             matchingPackages() {
                 const normalize = value => String(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
                 const query = normalize(this.query.trim());
-                return this.packages.filter(plan => (!this.service || plan.service === this.service) && (!query || normalize(plan.label).includes(query)));
+                const words = query.split(/\s+/).filter(Boolean);
+                const matches = this.documentPackages.filter(plan => {
+                    if (this.service && plan.service !== this.service) return false;
+                    const searchable = normalize(plan.label + ' ' + plan.service);
+                    return words.every(word => searchable.includes(word));
+                });
+                const rank = plan => normalize(plan.label).startsWith(query) ? 0 : normalize(plan.label).includes(query) ? 1 : 2;
+                return query ? matches.sort((a, b) => rank(a) - rank(b)) : matches;
             },
-            total() { return core.totals(this.activeForm); },
+            total() { return this.activeForm.lines ? core.totals(this.activeForm) : null; },
             previewHtml() { return this.currentDocument.model.preview(this.activeForm, this.currentDocument.template); },
             needsInstallation() { return !this.form.omitInstallationAddress && this.form.lines.some(line => line.wired) && !this.form.framework; }
         },
@@ -36,8 +45,8 @@
                 const targetType = this.documentTypes.find(type => type.id === next);
                 if (sourceType && targetType) {
                     const source = this[sourceType.formKey], target = this[targetType.formKey];
-                    for (const key of ['customerName', 'customerAddress', 'taxCode', 'contactName', 'contactPhone', 'contactEmail']) {
-                        if (!target[key] && source[key]) target[key] = source[key];
+                    for (const key of ['customerName', 'customerAddress', 'taxCode', 'contactName', 'contactPhone', 'contactEmail', 'installationAddresses']) {
+                        if (key in target && !target[key] && source[key]) target[key] = source[key];
                     }
                 }
                 this.activePreview = null;
@@ -46,8 +55,10 @@
                 this.errors = [];
                 this.message = '';
                 this.selectedPackage = '';
+                this.service = '';
+                this.query = '';
             },
-            service() { this.selectedPackage = ''; },
+            service() { this.selectedPackage = ''; this.$refs.packageSearch?.closeSuggestions(); },
             query() { if (!this.matchingPackages.some(plan => plan.id === this.selectedPackage)) this.selectedPackage = ''; },
             previewHtml() {
                 const frame = this.$refs.previewFrame?.contentWindow;
@@ -151,6 +162,11 @@
                 const active = this.activePreview;
                 if (!active) return '';
                 const field = active.field;
+                if (this.documentType === 'payment-proposal') {
+                    if (['service', 'search', 'package'].includes(field)) return '[data-quote-field="servicePackage"], [data-quote-field="amount"]';
+                    if (field === 'date') return '[data-quote-field="day"], [data-quote-field="month"], [data-quote-field="year"]';
+                    return /^[a-zA-Z]+$/.test(field) ? `[data-quote-field="${field}"]` : '';
+                }
                 if (this.documentType === 'payment-notice') {
                     if (['service', 'search', 'package'].includes(field)) return '.document-payment-lines';
                     if (['customAmountWords', 'amountWords'].includes(field)) return '[data-quote-field="amountWords"]';
@@ -207,7 +223,7 @@
                 this.applyPreviewZoom();
                 const window = this.$refs.previewFrame?.contentWindow;
                 if (window) window.scrollTo(savedScroll.left, savedScroll.top);
-                if (window) window.document.addEventListener('pointerdown', () => this.closeExportMenu());
+                if (window) window.document.addEventListener('pointerdown', () => { this.closeExportMenu(); this.$refs.packageSearch?.closeSuggestions(); });
                 this.resetPreviewScroll = false;
                 this.syncPreviewFocus();
             },
@@ -218,6 +234,14 @@
             addPackage() {
                 const selected = this.matchingPackages.find(plan => plan.id === this.selectedPackage);
                 if (!selected) return;
+                if (this.documentType === 'payment-proposal') {
+                    const result = core.calculateLine({ ...core.blankLine(), ...selected });
+                    if (!result) return;
+                    this.proposalForm.servicePackage = selected.label;
+                    this.proposalForm.amount = result.gross;
+                    this.message = 'Đã điền gói ' + selected.label + ' và số tiền đã gồm VAT. Bạn có thể điều chỉnh theo giao dịch thực tế.';
+                    return;
+                }
                 const line = makeLine(selected);
                 const form = this.activeForm;
                 if (form.lines.length === 1 && !form.lines[0].description.trim() && form.lines[0].unitPrice === '') form.lines.splice(0, 1, line);
@@ -226,9 +250,33 @@
                 if (!form[subject].trim()) form[subject] = selected.service;
                 this.message = 'Đã thêm ' + selected.label + '. Bạn có thể chỉnh nội dung và giá trong dòng báo giá.';
             },
+            selectSuggestedPackage(plan) { this.selectedPackage = plan.id; },
+            closePackageSuggestions() { this.$refs.packageSearch?.closeSuggestions(); },
             addManual() {
                 this.activeForm.lines.push(makeLine(this.documentType === 'payment-notice' ? { priceBasis: 'included' } : {}));
                 this.$nextTick(() => this.focusError('line-' + (this.activeForm.lines.length - 1)));
+            },
+            moveLine(index, direction) {
+                const lines = this.activeForm.lines;
+                const destination = index + direction;
+                if (!lines || !Number.isInteger(index) || ![-1, 1].includes(direction) || index < 0 || index >= lines.length || destination < 0 || destination >= lines.length) return;
+                const [line] = lines.splice(index, 1);
+                lines.splice(destination, 0, line);
+                const active = this.activePreview;
+                if (active?.row !== null && active?.row !== undefined) {
+                    const row = active.row === index ? destination : active.row === destination ? index : active.row;
+                    this.activePreview = { ...active, row, label: active.label.replace(/^Dòng \d+/, `Dòng ${row + 1}`) };
+                } else {
+                    this.activePreview = { field: 'description', row: destination, label: `Dòng ${destination + 1} · Nội dung` };
+                }
+                if (this.errors.length) this.errors = this.currentDocument.model.validate(this.activeForm);
+                this.message = `Đã chuyển ${this.documentType === 'payment-notice' ? 'khoản' : 'dòng'} ${index + 1} đến vị trí ${destination + 1}.`;
+                this.$nextTick(() => {
+                    const row = document.getElementById('quote-line-' + destination);
+                    const button = row?.querySelector(`[data-line-move="${direction < 0 ? 'up' : 'down'}"]:not(:disabled)`);
+                    (button || row)?.focus({ preventScroll: true });
+                    row?.querySelector('.kdol-quote-line-heading')?.scrollIntoView({ block: 'nearest' });
+                });
             },
             removeLine(index) {
                 this.activeForm.lines.splice(index, 1);
@@ -295,5 +343,5 @@
             window.removeEventListener('resize', this.handlePreviewResize);
             previewResizeObserver?.disconnect();
         }
-    }).mount('#quotation-app');
+    }).component('kdol-package-search', window.KDOL_PACKAGE_SEARCH).mount('#quotation-app');
 })();

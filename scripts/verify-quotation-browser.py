@@ -1,6 +1,8 @@
 """Local end-to-end QA using Playwright and an already installed Chromium.
 
 Use --mobile-typography for the focused Chromium/WebKit iPhone checks.
+Use --package-search for focused desktop and touch autocomplete checks.
+Add --package-search-webkit instead to run those checks with WebKit.
 """
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -42,7 +44,7 @@ def verify_mobile_typography(browser, origin, device, engine):
             page.goto(origin + '/bao-gia.html')
             page.get_by_role('button', name='Vừa khung', exact=True).wait_for(state='visible')
             page.wait_for_function("!document.querySelector('.kdol-preview-zoom-value').disabled")
-        for kind in ['quotation', 'payment-notice']:
+        for kind in ['quotation', 'payment-notice', 'payment-proposal']:
             measurements = []
             for page in pages:
                 page.locator('#document-type').select_option(kind)
@@ -65,7 +67,8 @@ def verify_mobile_typography(browser, origin, device, engine):
             assert len(reference['paragraphs']) == len(actual['paragraphs'])
             differences = [index for index, (expected, observed) in enumerate(zip(reference['paragraphs'], actual['paragraphs'])) if abs(expected - observed) > 2]
             assert not differences, (engine, kind, 'mobile paragraphs changed height', differences, reference, actual)
-            assert abs(reference['paper'] - actual['paper']) < 2, (engine, kind, reference['paper'], actual['paper'])
+            # Table borders may round by one pixel at fractional zoom in WebKit.
+            assert abs(reference['paper'] - actual['paper']) < 3, (engine, kind, reference['paper'], actual['paper'])
             page = pages[1]
             page.get_by_role('button', name='Vừa khung', exact=True).click()
             page.wait_for_function('''() => {
@@ -79,6 +82,239 @@ def verify_mobile_typography(browser, origin, device, engine):
             context.close()
 
 
+def verify_line_reordering(page, touch=False):
+    rows = page.locator('.kdol-quote-editor article[data-preview-row]')
+    def values():
+        return rows.evaluate_all('''rows => rows.map(row => [...row.querySelectorAll('[data-preview-field]')].map(field => ({
+            field: field.dataset.previewField, value: field.value, checked: field.type === 'checkbox' ? field.checked : null
+        })))''')
+    before = values()
+    assert len(before) == 2
+    total = page.locator('.kdol-quote-totals').inner_text()
+    assert rows.first.locator('[data-line-move="up"]').is_disabled()
+    assert rows.last.locator('[data-line-move="down"]').is_disabled()
+    page.locator('#quote-line-1 [data-preview-field="unitPrice"]').focus()
+    up = page.locator('#quote-line-1 [data-line-move="up"]')
+    up.tap() if touch else up.click()
+    assert values() == before[::-1]
+    moved_description = next(field['value'] for field in before[1] if field['field'] == 'description')
+    page.wait_for_function('''description => {
+        const doc = document.querySelector('iframe').contentDocument;
+        const row = doc?.querySelector('[data-quote-row="0"]');
+        return row?.textContent.includes(description) && !!row.querySelector('.quote-preview-active');
+    }''', arg=moved_description)
+    assert page.locator('.kdol-quote-totals').inner_text() == total
+    page.wait_for_function("document.activeElement?.id === 'quote-line-0'")
+    down = page.locator('#quote-line-0 [data-line-move="down"]')
+    down.tap() if touch else down.click()
+    assert values() == before
+    # Moving by keyboard uses the same stable row and preserves all input values.
+    up = page.locator('#quote-line-1 [data-line-move="up"]')
+    if touch:
+        up.tap()
+    else:
+        up.focus()
+        up.press('Enter')
+    assert values() == before[::-1]
+    assert page.locator('.kdol-quote-totals').inner_text() == total
+    return [next(field['value'] for field in row if field['field'] == 'description') for row in before]
+
+
+def verify_package_suggestions(context, origin, browser):
+    page = context.new_page()
+    try:
+        page.goto(origin + '/bao-gia.html')
+        page.get_by_role('button', name='Thêm gói đã chọn', exact=True).wait_for(state='visible')
+        page.locator('#quote-service').select_option(label='VNPT-CA')
+        search = page.get_by_role('combobox', name='Tìm gói', exact=True)
+        search.click()
+        search.fill('vnpt ca')
+        suggestions = page.get_by_role('listbox', name='Gợi ý gói cước', exact=True)
+        options = suggestions.get_by_role('option')
+        options.first.wait_for(state='visible')
+        assert 0 < options.count() <= 30
+        assert all('VNPT-CA' in text for text in options.all_text_contents())
+        first = options.first
+        selected_id = first.get_attribute('id').removeprefix('quote-suggestion-')
+        selected_label = first.locator('strong').inner_text()
+        page.screenshot(path=str(ARTIFACTS / 'package-suggestions-desktop.png'), full_page=False, animations='disabled')
+        first.click()
+        assert search.input_value() == selected_label
+        assert search.get_attribute('aria-expanded') == 'false'
+        assert page.locator('#quote-package').input_value() == selected_id
+        page.get_by_role('button', name='Thêm gói đã chọn', exact=True).click()
+        assert page.locator('#quote-line-0 textarea').first.input_value() == selected_label
+        # Empty results and Enter never submit/export the surrounding form.
+        search.fill('no-such-package-xyz-123')
+        assert 'Không tìm thấy' in page.locator('.kdol-package-suggestions-status').inner_text()
+        search.press('Enter')
+        assert page.get_by_role('alert').count() == 0
+        assert page.locator('#quote-package').input_value() == ''
+        search.fill('vnpt ca')
+        search.press('ArrowDown')
+        first_active = search.get_attribute('aria-activedescendant')
+        assert first_active == options.first.get_attribute('id')
+        search.press('ArrowDown')
+        second_active = search.get_attribute('aria-activedescendant')
+        assert second_active != first_active
+        search.press('Enter')
+        assert page.locator('#quote-package').input_value() == second_active.removeprefix('quote-suggestion-')
+        assert search.get_attribute('aria-expanded') == 'false'
+        assert search.evaluate('(field) => document.activeElement === field')
+        search.fill('vnpt ca')
+        search.press('Escape')
+        assert search.get_attribute('aria-expanded') == 'false'
+        assert search.evaluate('(field) => document.activeElement === field')
+        search.click()
+        assert search.get_attribute('aria-expanded') == 'true'
+        search.press('Tab')
+        assert search.get_attribute('aria-expanded') == 'false'
+        search.focus()
+        page.frames[1].locator('body').click(position={'x': 5, 'y': 5})
+        assert search.get_attribute('aria-expanded') == 'false'
+        search.fill('vnpt ca')
+        page.get_by_role('heading', name='Soạn văn bản', exact=True).click()
+        assert search.get_attribute('aria-expanded') == 'false'
+    finally:
+        page.close()
+    mobile = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
+    try:
+        mobile.route('**/rest/v1/**', lambda route: route.fulfill(status=200, content_type='application/json', body='[]'))
+        page = mobile.new_page()
+        page.goto(origin + '/bao-gia.html')
+        page.locator('#document-type').select_option('payment-notice')
+        page.locator('#quote-service').select_option(label='VNPT-CA')
+        search = page.get_by_role('combobox', name='Tìm gói', exact=True)
+        search.tap()
+        search.fill('vnpt ca')
+        option = page.get_by_role('listbox', name='Gợi ý gói cước', exact=True).get_by_role('option').first
+        option.wait_for(state='visible')
+        panel = page.locator('.kdol-package-suggestions').bounding_box()
+        page.screenshot(path=str(ARTIFACTS / f'package-suggestions-mobile-{browser.browser_type.name}.png'), animations='disabled')
+        assert panel['x'] >= 0 and panel['x'] + panel['width'] <= 390
+        assert panel['y'] >= 0 and panel['y'] + panel['height'] <= 844, (panel, page.evaluate('''() => ({
+            viewport: { height: visualViewport.height, top: visualViewport.offsetTop, page: visualViewport.pageTop, scale: visualViewport.scale },
+            input: document.querySelector('#quote-search').getBoundingClientRect().toJSON(),
+            innerHeight, scrollY, direction: document.querySelector('.kdol-package-suggestions').className
+        })'''))
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.screenshot(path=str(ARTIFACTS / 'package-suggestions-mobile.png'), animations='disabled')
+        selected_id = option.get_attribute('id').removeprefix('quote-suggestion-')
+        selected_label = option.locator('strong').inner_text()
+        option.tap()
+        assert page.locator('#quote-package').input_value() == selected_id
+        assert search.get_attribute('aria-expanded') == 'false'
+        page.get_by_role('button', name='Thêm gói đã chọn', exact=True).tap()
+        assert page.locator('#quote-line-0 textarea').first.input_value() == selected_label
+        page.get_by_role('button', name='Thêm khoản thanh toán', exact=True).tap()
+        page.locator('#quote-line-1 [data-preview-field="description"]').fill('Khoản kiểm tra thứ tự')
+        page.locator('#quote-line-1 [data-preview-field="unitPrice"]').fill('100000')
+        verify_line_reordering(page, touch=True)
+        page.screenshot(path=str(ARTIFACTS / f'line-order-mobile-{browser.browser_type.name}.png'), animations='disabled')
+        # The proposal's Internet filter and accent-insensitive multiword search.
+        page.locator('#document-type').select_option('payment-proposal')
+        page.locator('#quote-service').select_option(label='Internet doanh nghiệp')
+        search = page.get_by_role('combobox', name='Tìm gói', exact=True)
+        search.tap()
+        search.fill('fibereco thang')
+        option = page.get_by_role('listbox', name='Gợi ý gói cước', exact=True).get_by_role('option').first
+        option.wait_for(state='visible')
+        selected_label = option.locator('strong').inner_text()
+        option.tap()
+        page.get_by_role('button', name='Điền từ gói đã chọn', exact=True).tap()
+        assert page.locator('#quote-servicePackage').input_value() == selected_label
+        assert float(page.locator('#quote-amount').input_value()) > 0
+    finally:
+        mobile.close()
+
+
+def verify_payment_proposal(page, context):
+    page.set_viewport_size({'width': 1600, 'height': 1050})
+    page.locator('#document-type').select_option('payment-proposal')
+    page.wait_for_function("!document.querySelector('.kdol-preview-zoom-value').disabled")
+    export_as(page, 'Xuất Word')
+    page.get_by_role('alert').wait_for(state='visible')
+    assert 'lý do đề xuất' in page.get_by_role('alert').inner_text()
+    assert all(name.startswith('Internet') for name in page.locator('#quote-service option').all_text_contents()[1:])
+    page.locator('#quote-service').select_option(label='Internet doanh nghiệp')
+    page.locator('#quote-search').fill('FiberEco')
+    page.wait_for_function("document.querySelectorAll('#quote-package option').length > 1")
+    label = page.locator('#quote-package option').nth(1).inner_text().split(' · ')[0]
+    page.locator('#quote-package').select_option(page.locator('#quote-package option').nth(1).get_attribute('value'))
+    page.get_by_role('button', name='Điền từ gói đã chọn', exact=True).click()
+    assert page.locator('#quote-servicePackage').input_value() == label
+    assert float(page.locator('#quote-amount').input_value()) > 0
+    fields = {
+        'documentNumber': '128', 'salesUnit': 'CỬA HÀNG QUẬN 1', 'unitCode': 'CH01', 'date': '2026-11-30',
+        'customerName': 'CÔNG TY ÁNH DƯƠNG', 'taxCode': '0312345678', 'transactionCode': 'GD-128',
+        'installationAddresses': '123 Nguyễn Huệ, TP. Hồ Chí Minh', 'servicePackage': 'FiberEco – 3 tháng',
+        'reason': 'Khách hàng thanh toán sau nghiệm thu lắp đặt.', 'amount': '645000',
+        'installationDate': '2026-12-01', 'paymentDate': '2026-12-08',
+        'customerPaymentContact': 'Nguyễn Văn An / 0901234567', 'salesResponsible': 'Trần Thị Bình / 0912345678',
+        'archiveUnit': 'CH01', 'archiveOfficer': 'Trần Thị Bình', 'eofficeNumber': 'EO-128', 'signerName': 'Lê Văn Cường',
+    }
+    for name, value in fields.items():
+        page.locator('#quote-' + name).fill(value)
+    page.locator('#quote-reason').focus()
+    page.wait_for_function('''() => !!document.querySelector('iframe').contentDocument.querySelector('[data-quote-field="reason"].quote-preview-active')''')
+    page.locator('#quote-reason').press('End')
+    page.locator('#quote-reason').press_sequentially(' QA')
+    page.wait_for_function("document.querySelector('iframe').contentDocument?.body?.textContent.includes('lắp đặt. QA')")
+    assert page.locator('#quote-reason').evaluate('(field) => document.activeElement === field')
+    frame = page.frames[1]
+    assert frame.locator('[data-quote-field="installationDate"]').inner_text() == '01/12/2026'
+    assert frame.locator('[data-quote-field="paymentDate"]').inner_text() == '08/12/2026'
+    assert frame.locator('[data-quote-field="amount"]').inner_text() == '645.000'
+    approval = frame.locator('table').nth(1)
+    assert approval.evaluate('(table) => getComputedStyle(table.querySelector("td")).borderTopStyle') == 'solid'
+    assert approval.bounding_box()['height'] >= 110.4 * 96 / 72 * float(frame.locator('.quote-paper').evaluate('(paper) => getComputedStyle(paper).zoom')) - 1
+    with page.expect_download() as download:
+        export_as(page, 'Xuất Word')
+    document = ARTIFACTS / download.value.suggested_filename
+    download.value.save_as(document)
+    assert document.name.startswith('To_trinh_hen_thanh_toan_128_')
+    with ZipFile(document) as archive:
+        assert archive.testzip() is None
+        text = ''.join(ET.fromstring(archive.read('word/document.xml')).itertext())
+        for expected in ['Ý kiến phê duyệt', '645.000 đồng.', '01/12/2026', '08/12/2026', 'GD-128', 'lắp đặt. QA', 'Lê Văn Cường']:
+            assert expected in text, expected
+        assert '{{' not in text
+        assert b'NUMPAGES' in archive.read('word/footer1.xml')
+    frame.evaluate('window.print = () => { window.__printRequested = true; }')
+    export_as(page, 'PDF / In')
+    assert frame.evaluate('window.__printRequested') is True
+    printed = context.new_page()
+    printed.set_content(frame.content())
+    printed.pdf(path=str(ARTIFACTS / 'payment-proposal.pdf'), prefer_css_page_size=True, print_background=True)
+    printed.screenshot(path=str(ARTIFACTS / 'payment-proposal-document.png'), full_page=True)
+    printed.close()
+    pdf = (ARTIFACTS / 'payment-proposal.pdf').read_bytes()
+    dimensions = re.search(rb'/MediaBox\s*\[0\s+0\s+([\d.]+)\s+([\d.]+)\]', pdf)
+    assert dimensions and abs(float(dimensions[1]) - 595.35) < 1 and abs(float(dimensions[2]) - 842) < 1
+    assert len(re.findall(rb'/Type\s*/Page\b', pdf)) == 2
+    page.bring_to_front()
+    page.evaluate('document.activeElement.blur(); window.scrollTo(0, 0)')
+    page.locator('.kdol-preview-zoom-value').click()
+    page.screenshot(path=str(ARTIFACTS / 'payment-proposal-desktop.png'), full_page=False, animations='disabled')
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.get_by_role('button', name='Vừa khung', exact=True).click()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.wait_for_function('''() => {
+        const doc = document.querySelector('iframe').contentDocument;
+        return doc.documentElement.scrollWidth <= doc.documentElement.clientWidth + 1;
+    }''')
+    page.locator('iframe').scroll_into_view_if_needed()
+    page.screenshot(path=str(ARTIFACTS / 'payment-proposal-mobile.png'), full_page=False, animations='disabled')
+    page.locator('#document-type').select_option('quotation')
+    assert page.locator('#quote-quoteNumber').input_value() == '123'
+    page.locator('#document-type').select_option('payment-notice')
+    assert page.locator('#quote-documentNumber').input_value() == '125'
+    page.locator('#document-type').select_option('payment-proposal')
+    assert page.locator('#quote-documentNumber').input_value() == '128'
+    assert page.locator('#quote-amount').input_value() == '645000'
+    assert page.locator('#quote-reason').input_value().endswith(' QA')
+
+
 def verify():
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(ROOT)))
@@ -87,7 +323,7 @@ def verify():
     try:
         with sync_playwright() as playwright:
             installed = Path.home() / 'AppData/Local/ms-playwright/chromium-1161/chrome-win/chrome.exe'
-            browser = playwright.chromium.launch(headless=True, executable_path=str(installed) if installed.exists() else None)
+            browser = playwright.webkit.launch(headless=True) if '--package-search-webkit' in sys.argv else playwright.chromium.launch(headless=True, executable_path=str(installed) if installed.exists() else None)
             if '--mobile-typography' in sys.argv:
                 verify_mobile_typography(browser, origin, playwright.devices['iPhone 13'], 'chromium')
                 browser.close()
@@ -110,6 +346,12 @@ def verify():
                     route.fulfill(status=200, content_type='application/json', body='[]')
 
             context.route('**/rest/v1/**', database_route)
+            if '--package-search' in sys.argv or '--package-search-webkit' in sys.argv:
+                verify_package_suggestions(context, origin, browser)
+                assert not errors, errors
+                print(json.dumps({'passed': True, 'engine': browser.browser_type.name, 'packageSuggestions': ['desktop', 'touch'], 'consoleErrors': errors}))
+                browser.close()
+                return
             home = context.new_page()
             home.goto(origin + '/index.html')
             home.get_by_title('Soạn văn bản', exact=True).wait_for(state='visible')
@@ -139,11 +381,18 @@ def verify():
             export_as(page, 'Xuất Word')
             page.get_by_role('alert').wait_for(state='visible')
             assert page.get_by_role('alert').inner_text().find('Vui lòng nhập') >= 0
+            assert page.locator('#quote-unitCode').input_value() == 'CSKH'
+            assert page.locator('#quote-documentCode').input_value() == 'BG'
+            assert page.locator('#quote-archiveUnit').input_value() == 'VT, ĐVBH'
+            assert page.locator('#quote-signingPrefix').input_value() == 'TUQ.'
+            assert page.locator('#quote-signerTitle').input_value() == 'PHÓ GIÁM ĐỐC'
             fields = {
-                'salesUnit': 'TRUNG TÂM KINH DOANH', 'quoteNumber': '123', 'unitCode': 'KD', 'date': '2026-11-30',
+                'salesUnit': 'TRUNG TÂM CHĂM SÓC KHÁCH HÀNG', 'quoteNumber': '123', 'documentCode': '/BC', 'unitCode': 'KD', 'date': '2026-11-30',
                 'customerName': 'Công ty Ánh Dương', 'customerAddress': '123 Nguyễn Huệ, TP. Hồ Chí Minh', 'taxCode': '0312345678',
                 'recipientName': 'Nguyễn Văn An', 'recipientPhone': '0901234567', 'recipientEmail': 'khach@example.com',
                 'contactName': 'Trần Thị Bình', 'contactPhone': '0912345678', 'contactEmail': 'binh@vnpt.vn', 'directorName': 'Lê Văn Cường',
+                'archiveUnit': 'CSKH-LƯU', 'archiveOfficer': 'Lê Hoàng Phúc',
+                'directorUnit': 'TT CSKH',
                 'installationAddresses': 'Địa chỉ thứ nhất, TP. Hồ Chí Minh\nĐịa chỉ thứ hai, TP. Hồ Chí Minh',
             }
             for name, value in fields.items():
@@ -180,7 +429,7 @@ def verify():
                 const subject = paragraphs.find(p => p.textContent.startsWith('Về việc cung cấp'));
                 const subjectSpan = [...subject.querySelectorAll('span')].find(span => span.textContent === 'Internet doanh nghiệp');
                 const stars = rows.map(p => [...p.querySelectorAll('span')].find(span => span.textContent === ' (*)'));
-                const sales = [...document.querySelectorAll('span')].find(span => span.textContent === 'TRUNG TÂM KINH DOANH');
+                const sales = [...document.querySelectorAll('span')].find(span => span.textContent === 'TRUNG TÂM CHĂM SÓC KHÁCH HÀNG');
                 return { colons, companyItalic: getComputedStyle(company).fontStyle,
                     subjectItalic: getComputedStyle(subjectSpan).fontStyle, subjectWeight: getComputedStyle(subjectSpan).fontWeight,
                     superscript: stars.every(span => getComputedStyle(span).verticalAlign === 'super'),
@@ -194,6 +443,26 @@ def verify():
             assert formatting['superscript'] and 'underline' in formatting['salesUnderline'], formatting
             assert formatting['headerFill'] == 'rgb(242, 242, 242)', formatting
             assert 'Times New Roman' in formatting['bodyFont'], formatting
+            assert frame.locator('[data-quote-field="archiveUnit"]').inner_text() == 'CSKH-LƯU'
+            assert frame.locator('[data-quote-field="archiveOfficer"]').inner_text() == 'Lê Hoàng Phúc'
+            assert frame.locator('[data-quote-field="archiveOfficer"]').evaluate('(field) => getComputedStyle(field).fontStyle') == 'italic'
+            assert frame.locator('[data-quote-field="signingPrefix"]').inner_text().strip() == 'TUQ.'
+            assert frame.locator('[data-quote-field="signerTitle"]').inner_text() == 'PHÓ GIÁM ĐỐC'
+            assert frame.locator('[data-quote-field="signerTitle"]').evaluate('(field) => getComputedStyle(field).fontWeight') == '700'
+            page.locator('#quote-signerTitle').focus()
+            page.wait_for_function('''() => !!document.querySelector('iframe').contentDocument.querySelector('[data-quote-field="signerTitle"].quote-preview-active')''')
+            page.locator('#quote-archiveOfficer').focus()
+            page.wait_for_function('''() => !!document.querySelector('iframe').contentDocument.querySelector('[data-quote-field="archiveOfficer"].quote-preview-active')''')
+            fitted = frame.locator('[data-quote-field="salesUnit"]').first.evaluate('''field => {
+                const text = field.querySelector('span');
+                const range = document.createRange(); range.selectNodeContents(text);
+                const box = text.getBoundingClientRect(), cell = field.closest('td').getBoundingClientRect();
+                return { lines: range.getClientRects().length, left: box.left - cell.left, right: cell.right - box.right };
+            }''')
+            assert fitted['lines'] == 1 and fitted['left'] >= -1 and fitted['right'] >= -1, fitted
+            assert frame.locator('.quote-annex').inner_text().find('123/BC-VNPT.TPHCM-KD') >= 0
+            page.locator('#quote-documentCode').focus()
+            page.wait_for_function('''() => !!document.querySelector('iframe').contentDocument.querySelector('[data-quote-field="documentCode"].quote-preview-active')''')
             # Zoom changes the screen preview only and survives subsequent form edits.
             original_width = frame.locator('.quote-paper').bounding_box()['width']
             page.get_by_role('button', name='Phóng to bản xem trước', exact=True).click()
@@ -249,6 +518,8 @@ def verify():
             page.emulate_media(media='screen')
             assert frame.locator('.quote-paper').evaluate('(paper) => parseFloat(getComputedStyle(paper).zoom)') == 1.5
             page.screenshot(path=str(ARTIFACTS / 'focus-preview.png'), full_page=False)
+            quote_order = verify_line_reordering(page)
+            page.screenshot(path=str(ARTIFACTS / 'line-order-desktop.png'), full_page=False, animations='disabled')
             with page.expect_download() as download:
                 export_as(page, 'Xuất Word')
             downloaded = download.value
@@ -262,6 +533,15 @@ def verify():
                 text = ''.join(root.itertext())
                 assert '328.000' in text and 'Công ty Ánh Dương' in text
                 assert 'Phí khởi tạo & hỗ trợ <khách hàng>' in text
+                assert 'Lưu: CSKH-LƯU, Lê Hoàng Phúc.' in text
+                assert 'TUQ. GIÁM ĐỐC TT CSKH' in text and 'PHÓ GIÁM ĐỐC' in text
+                assert text.index(quote_order[1]) < text.index(quote_order[0])
+                ns = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
+                price_rows = root.find('w:body', ns).findall('w:tbl', ns)[1].findall('w:tr', ns)[1:3]
+                assert [''.join(row.find('w:tc', ns).itertext()) for row in price_rows] == ['1', '2']
+                assert text.count('123/BC-VNPT.TPHCM-KD') == 2
+                assert 'TRUNG TÂM CHĂM SÓC KHÁCH HÀNG' in text
+                assert root.find('.//{http://schemas.openxmlformats.org/wordprocessingml/2006/main}fitText') is not None
                 assert b'{{' not in xml
                 for part in archive.namelist():
                     ET.fromstring(archive.read(part))
@@ -278,6 +558,7 @@ def verify():
             assert pdf.startswith(b'%PDF-')
             assert len(re.findall(rb'/Type\s*/Page\b', pdf)) >= 2
             page.screenshot(path=str(ARTIFACTS / 'desktop.png'), full_page=False)
+            page.locator('#quote-line-0 [data-line-move="down"]').click()
             page.set_viewport_size({'width': 390, 'height': 844})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             page.screenshot(path=str(ARTIFACTS / 'mobile.png'), full_page=False)
@@ -322,6 +603,7 @@ def verify():
             notice_frame = page.frames[1]
             assert notice_frame.locator('[data-quote-field="bankAccount"]').inner_text() == '1058561111'
             assert notice_frame.locator('.document-payment-lines [data-quote-row]').count() == 2
+            notice_order = verify_line_reordering(page)
             with page.expect_download() as notice_download:
                 export_as(page, 'Xuất Word')
             notice_docx = ARTIFACTS / notice_download.value.suggested_filename
@@ -332,6 +614,7 @@ def verify():
                 notice_text = ''.join(ET.fromstring(archive.read('word/document.xml')).itertext())
                 for expected in ['861.000', 'Tám trăm sáu mươi mốt nghìn đồng chẵn', 'user_125', '1058561111', 'HD-2026-125']:
                     assert expected in notice_text, expected
+                assert notice_text.index(notice_order[1]) < notice_text.index(notice_order[0])
                 assert '{{' not in notice_text
             notice_frame.evaluate('window.print = () => { window.__printRequested = true; }')
             export_as(page, 'PDF / In')
@@ -343,6 +626,7 @@ def verify():
             notice_document.close()
             notice_pdf = (ARTIFACTS / 'payment-notice.pdf').read_bytes()
             assert re.search(rb'/MediaBox\s*\[0\s+0\s+612\s+792\]', notice_pdf)
+            page.locator('#quote-line-0 [data-line-move="down"]').click()
             page.screenshot(path=str(ARTIFACTS / 'payment-notice-desktop.png'), full_page=False)
             page.set_viewport_size({'width': 390, 'height': 844})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -373,6 +657,8 @@ def verify():
             assert menu_bounds['x'] >= 0 and menu_bounds['x'] + menu_bounds['width'] <= 390
             page.screenshot(path=str(ARTIFACTS / 'header-menu-mobile.png'), full_page=False, animations='disabled')
             page.get_by_role('menuitem', name='Xuất Word', exact=True).press('Escape')
+            verify_payment_proposal(page, context)
+            verify_package_suggestions(context, origin, browser)
             # Confirm manual entry and export remain available when the catalogue server is unavailable.
             context.unroute('**/rest/v1/**', database_route)
             context.route('**/rest/v1/**', lambda route: route.fulfill(status=503, body='unavailable'))
