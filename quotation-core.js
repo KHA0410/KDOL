@@ -100,7 +100,7 @@
         // Replace each template token once; user content is escaped and never interpreted as a token.
         const extraNote = form.extraNotes.trim() ? fill(template.extraNoteHtml, fields, htmlField) : '<span data-quote-field="extraNotes" class="quote-empty-anchor" aria-hidden="true"></span>';
         const body = visibleTemplate(template.html, form, false).replace(/\{\{(\w+)\}\}/g, (_, key) => ({ ROWS: rows, TAXES: taxes, ANNEX: annex(form, false), EXTRA_NOTE: extraNote })[key] ?? htmlField(fields[key] ?? '', key));
-        return '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>' + escape(filename(form)) + '</title><style>' + template.css + previewFocusCss + '</style></head><body><main class="quote-paper">' + body + '</main></body></html>';
+        return '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escape(filename(form)) + '</title><style>' + template.css + previewFocusCss + '</style></head><body><main class="quote-paper">' + body + '</main></body></html>';
     }
     function documentEntries(form, template) {
         const errors = validate(form);

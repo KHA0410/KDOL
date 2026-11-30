@@ -266,7 +266,9 @@ def document_css(root, styles):
     size = int(value(defaults, 'w:sz', default=default_size)) / 2
     return (
         f'@page{{size:{width:g}pt {height:g}pt;margin:{margin_css}}}'
-        '*{box-sizing:border-box}html{background:#e5e7eb}'
+        # Mobile browsers must scale the whole paper, not inflate individual runs
+        # independently of the exact line heights taken from Word.
+        '*{box-sizing:border-box}html{background:#e5e7eb;-webkit-text-size-adjust:100%;text-size-adjust:100%}'
         f'body{{margin:0;color:#000;font-family:"{font}",Times,serif;font-size:{size:g}pt;line-height:1.15}}'
         f'.quote-paper{{width:{width:g}pt;min-height:{height:g}pt;margin:0 auto;background:#fff;padding:{margin_css}}}'
         'p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;orphans:2;widows:2}'

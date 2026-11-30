@@ -1,4 +1,7 @@
-"""Local end-to-end QA using Playwright and an already installed Chromium."""
+"""Local end-to-end QA using Playwright and an already installed Chromium.
+
+Use --mobile-typography for the focused Chromium/WebKit iPhone checks.
+"""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -26,6 +29,56 @@ def export_as(page, name):
     page.get_by_role('menuitem', name=name, exact=True).click()
 
 
+def verify_mobile_typography(browser, origin, device, engine):
+    """Compare document geometry on mobile instead of only a narrow desktop."""
+    desktop = browser.new_context(viewport={'width': 1600, 'height': 1050})
+    mobile = browser.new_context(**device)
+    contexts = [desktop, mobile]
+    try:
+        for context in contexts:
+            context.route('**/rest/v1/**', lambda route: route.fulfill(status=200, content_type='application/json', body='[]'))
+        pages = [context.new_page() for context in contexts]
+        for page in pages:
+            page.goto(origin + '/bao-gia.html')
+            page.get_by_role('button', name='Vừa khung', exact=True).wait_for(state='visible')
+            page.wait_for_function("!document.querySelector('.kdol-preview-zoom-value').disabled")
+        for kind in ['quotation', 'payment-notice']:
+            measurements = []
+            for page in pages:
+                page.locator('#document-type').select_option(kind)
+                page.wait_for_function("!document.querySelector('.kdol-preview-zoom-value').disabled")
+                page.evaluate('''() => {
+                    const app = document.querySelector('#quotation-app').__vue_app__;
+                    app._instance.proxy.setPreviewZoom(46);
+                }''')
+                frame = page.frames[1]
+                measurements.append(frame.evaluate('''() => ({
+                    paper: document.querySelector('.quote-paper').getBoundingClientRect().height,
+                    viewport: document.querySelector('meta[name="viewport"]').content,
+                    paragraphs: [...document.querySelectorAll('.quote-paper p')].filter(p => !p.closest('table')).map(p => p.getBoundingClientRect().height)
+                })'''))
+            reference, actual = measurements
+            assert actual['viewport'] == 'width=device-width, initial-scale=1'
+            # Some desktop WebKit builds omit the CSS property despite mobile
+            # emulation; check the shipped rule as well as rendered layout.
+            assert pages[1].frames[1].evaluate("document.querySelector('style').textContent.includes('-webkit-text-size-adjust:100%;text-size-adjust:100%')")
+            assert len(reference['paragraphs']) == len(actual['paragraphs'])
+            differences = [index for index, (expected, observed) in enumerate(zip(reference['paragraphs'], actual['paragraphs'])) if abs(expected - observed) > 2]
+            assert not differences, (engine, kind, 'mobile paragraphs changed height', differences, reference, actual)
+            assert abs(reference['paper'] - actual['paper']) < 2, (engine, kind, reference['paper'], actual['paper'])
+            page = pages[1]
+            page.get_by_role('button', name='Vừa khung', exact=True).click()
+            page.wait_for_function('''() => {
+                const doc = document.querySelector('iframe').contentDocument;
+                return doc.documentElement.scrollWidth <= doc.documentElement.clientWidth + 1;
+            }''')
+            page.locator('iframe').scroll_into_view_if_needed()
+            page.screenshot(path=str(ARTIFACTS / f'{engine}-{kind}-mobile-typography.png'), animations='disabled')
+    finally:
+        for context in contexts:
+            context.close()
+
+
 def verify():
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(ROOT)))
@@ -35,6 +88,13 @@ def verify():
         with sync_playwright() as playwright:
             installed = Path.home() / 'AppData/Local/ms-playwright/chromium-1161/chrome-win/chrome.exe'
             browser = playwright.chromium.launch(headless=True, executable_path=str(installed) if installed.exists() else None)
+            if '--mobile-typography' in sys.argv:
+                verify_mobile_typography(browser, origin, playwright.devices['iPhone 13'], 'chromium')
+                browser.close()
+                with playwright.webkit.launch(headless=True) as webkit:
+                    verify_mobile_typography(webkit, origin, playwright.devices['iPhone 13'], 'webkit')
+                print(json.dumps({'passed': True, 'mobileTypography': ['chromium', 'webkit']}))
+                return
             context = browser.new_context(viewport={'width': 1600, 'height': 1050}, accept_downloads=True)
             errors = []
             context.on('page', lambda page: page.on('pageerror', lambda error: errors.append(str(error))))

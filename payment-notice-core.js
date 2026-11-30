@@ -70,7 +70,7 @@
         const lines = form.lines.map((line, index) => fill(template.lineHtml, lineValues(line), htmlField).replace(/^<p\b/, `<p data-quote-row="${index}"`)).join('');
         const fields = values(form);
         const body = template.html.replace(/\{\{(\w+)\}\}/g, (_, key) => key === 'LINES' ? lines : htmlField(fields[key] ?? '', key));
-        return '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>' + shared.escape(filename(form)) + '</title><style>' + template.css + previewFocusCss + '</style></head><body><main class="quote-paper">' + body + '</main></body></html>';
+        return '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + shared.escape(filename(form)) + '</title><style>' + template.css + previewFocusCss + '</style></head><body><main class="quote-paper">' + body + '</main></body></html>';
     }
     function documentEntries(form, template) {
         const errors = validate(form);
