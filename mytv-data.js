@@ -97,6 +97,7 @@ window.KDOL_MYTV = (() => {
         deviceSummary: 'Đăng nhập 5 · Xem đồng thời 2',
         replaySummary: 'Tối đa 72 giờ, tùy kênh',
         ...specification,
+        discontinued: ['s', 's1', 's2'].includes(specification.id),
         monthlyPrice: specification.monthlyPrice ?? null,
         channels: groups.flatMap(group => (lineup[group.id] || []).map(([number, name]) => ({ number: String(number), name, group: group.id })))
     }));

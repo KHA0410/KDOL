@@ -17,7 +17,7 @@ const prices = {
     noi: { 'Home Cam Canh': 240000, 'Home Cam Sành': 255000, 'Home Cam 1': 255000, mesh: 270000 }
 };
 
-test('Internet adds both missing Home Cam plans in each region while preserving every existing price', async () => {
+test('Internet source retains Home Cam metadata and prices independently of sale visibility', async () => {
     const app = loadInternet(), state = app.state;
     const original = JSON.stringify(app.data.plans);
     await state.fetchData();
@@ -33,7 +33,7 @@ test('Internet adds both missing Home Cam plans in each region while preserving 
     for (const region of ['nt', 'noi']) {
         state.activeInternetRegion = region;
         for (const name of ['Home Cam Canh', 'Home Cam Sành', 'Home Cam 1']) {
-            const row = state.internetMatrixRows.find(row => row.bundle === 'cam' && row.name === name);
+            const row = state.internetAllMatrixRows.find(row => row.bundle === 'cam' && row.name === name);
             assert.ok(row, `${region}: ${name}`);
             assert.equal(row.speed, '300Mbps');
             assert.equal(row.hasCamera, true);
@@ -68,7 +68,7 @@ test('new Home Cam plans use existing prepayment and one-time Internet/Camera se
         state.activeInternetRegion = region; state.internetMonths = months;
         for (const internetSetup of [false, true]) for (const cameraSetup of [false, true]) {
             state.includeInternetSetupFee = internetSetup; state.includeInternetCameraSetupFee = cameraSetup;
-            for (const name of ['Home Cam Canh', 'Home Cam Sành', 'Home Cam 1']) {
+            for (const name of ['Home Cam Canh', 'Home Cam 1']) {
                 const row = state.internetMatrixRows.find(row => row.name === name);
                 const expected = prices[region][name] * months + (internetSetup ? 300000 : 0) + (cameraSetup ? 100000 : 0);
                 const plan = row.variants[name === 'Home Cam Sành' ? '1mesh' : 'none'];
@@ -84,11 +84,12 @@ test('new Home Cam plans use existing prepayment and one-time Internet/Camera se
     }
 });
 
-test('Home Cam Mật is only available outside the city with the supplied price and entitlements', async () => {
+test('Home Cam Mật retains its outside-city source data but is removed from sale', async () => {
     const { state } = loadInternet();
     await state.fetchData();
     state.activeInternetRegion = 'nt';
-    const rows = state.internetMatrixRows.filter(row => row.name === 'Home Cam Mật');
+    const rows = state.internetAllMatrixRows.filter(row => row.name === 'Home Cam Mật');
+    assert.equal(state.internetMatrixRows.some(row => row.name === 'Home Cam Mật'), false);
     assert.equal(rows.length, 1);
     const row = rows[0];
     assert.equal(row.speed, '300Mbps');
@@ -187,7 +188,7 @@ test('updated promotion source preserves all prices while correcting speeds and 
     state.internetFilters = { speed: '300', mesh: '1', mytv: '', camera: '' };
     assert.equal(state.internetMatrixRows.some(row => row.name === 'HomeTV_B'), false);
     state.internetFilters = { speed: '300', mesh: '0', mytv: 's', camera: 'no' };
-    assert.ok(state.internetMatrixRows.some(row => row.name === 'HomeTV_B'));
+    assert.equal(state.internetMatrixRows.some(row => row.name === 'HomeTV_B'), false);
     assert.equal(JSON.stringify(app.data.plans), original);
 });
 
@@ -208,7 +209,8 @@ test('Internet supplements avoid duplicates, preserve server prices and apply on
         assert.equal(loaded.find(plan => plan.id === 'server-cam-canh').price, 196000);
         assert.equal(loaded.find(plan => plan.id === 'server-cam-canh').note, '01 Camera Indoor và Cloud (1 ngày)');
         state.activeInternetRegion = 'nt';
-        const row = state.internetMatrixRows.find(row => row.variants['1mesh']?.id === 'server-cam-sanh');
+        const row = state.internetAllMatrixRows.find(row => row.variants['1mesh']?.id === 'server-cam-sanh');
+        assert.equal(state.internetMatrixRows.some(row => row.name.trim().replace(/\s+/g, ' ').toLowerCase() === 'home cam sành'), false);
         assert.equal(row.hasCamera, true);
         state.includeInternetCameraSetupFee = true;
         assert.equal(state.calculateInternetTotal(row.variants['1mesh'].price, row.hasCamera), 335000);

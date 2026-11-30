@@ -2,6 +2,38 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { loadPricing } = require('./helpers/pricing.cjs');
 
+test('only MyTV S, S1 and S2 stop selling while their channel lists remain available', () => {
+    const { state } = loadPricing({}, ['mytv-data.js']);
+    const stopped = Array.from(state.mytvPackages.filter(pkg => pkg.discontinued), pkg => pkg.id);
+    assert.deepEqual(stopped, ['s', 's1', 's2']);
+    for (const pkg of state.mytvPackages.filter(pkg => pkg.discontinued)) {
+        assert.ok(pkg.channels.length > 0, `${pkg.name} retains its channel lookup`);
+    }
+    assert.equal(state.mytvPackages.find(pkg => pkg.id === 'film').discontinued, false);
+});
+
+test('discontinued MyTV packages require opt-in during browsing and channel search', () => {
+    const { state } = loadPricing({}, ['mytv-data.js']);
+    const stoppedIds = () => Array.from(state.filteredMytvPackages.filter(pkg => pkg.discontinued), pkg => pkg.id);
+    assert.equal(state.showMytvDiscontinued, false);
+    assert.deepEqual(stoppedIds(), []);
+    assert.equal(state.selectedMytvPackage.id, 'film');
+    state.showMytvDiscontinued = true;
+    assert.deepEqual(stoppedIds(), ['s', 's1', 's2']);
+    state.activeMytvPackageId = 's1';
+    assert.equal(state.selectedMytvPackage.id, 's1');
+    state.mytvQuery = 'VTV1';
+    assert.deepEqual(stoppedIds(), ['s', 's1', 's2']);
+    state.showMytvDiscontinued = false;
+    assert.deepEqual(stoppedIds(), []);
+    assert.equal(state.selectedMytvPackage.discontinued, false);
+    assert.ok(state.groupedMytvChannels.every(group => group.channels.every(channel => channel.name === 'VTV1')));
+    state.showMytvDiscontinued = true;
+    state.mytvQuery = 'không có kênh này';
+    assert.equal(state.filteredMytvPackages.length, 0);
+    assert.equal(state.selectedMytvPackage, null);
+});
+
 test('MyTV STB fee recurs for each paid month across all package tiers', () => {
     const { state } = loadPricing({}, ['mytv-data.js']);
     const cases = [

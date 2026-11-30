@@ -1,5 +1,11 @@
 # Bổ sung gói Internet Home Cam
 
+## Dừng phát triển mới từ 01/12/2026
+
+Theo ảnh văn bản người dùng cung cấp và yêu cầu mới nhất, bỏ khỏi danh sách Internet các gói có thành phần MyTV S/S1/S2, gồm HomeTV_B, HomeTV Slay (TP.HCM), Home Cam Mật, Home Cam Sành và Home Slay_M. Áp dụng ở mọi kỳ thanh toán, bộ lọc và khu vực; không xuất hiện trong so sánh giá hoặc bảng Internet + Di động. Không thay giá lưu trong Supabase/CSV.
+
+Trong mục Truyền hình, MyTV S/S1/S2 vẫn giữ thông tin tra cứu và chữ **Dừng bán**, kèm chú thích hiệu lực 01/12/2026; mặc định ẩn, tích **Hiện gói dừng bán** để xem lại. Tìm kênh vẫn tuân theo ô tích này; khi ẩn lại, phần chi tiết chỉ hiển thị gói đang hiện. Mở lại dịch vụ MyTV đặt lại trạng thái ẩn. Home Slay thuần Internet, Home Slay_F kèm Camera và các gói MyTV Flexi/Film/VIP tiếp tục hiển thị giá.
+
 Mục Internet nay có hai tab Gia đình (các gói Home hiện có) và Doanh nghiệp. Dữ liệu doanh nghiệp được tách trong `internet-business-data.js`, không dùng giá/kỳ/VAT của các gói Home. Chi tiết nguồn Excel, giá và các xác nhận của người dùng: [internet-business-reference.md](internet-business-reference.md).
 
 Nguồn: ảnh bảng giá do người dùng cung cấp. Cột giá đầu tiên tương ứng Ngoại thành, cột tiếp theo Nội thành, đối chiếu với hai gói đã có trong CSV và ứng dụng: Home Cam 1 = 215.000/255.000đ, Home Cam 1 (+1 Mesh) = 230.000/270.000đ mỗi tháng.

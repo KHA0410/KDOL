@@ -2376,6 +2376,11 @@
                         <p v-if="selectedMytvTerm.bonusMonths" class="kdol-mytv-footnote" role="status">Thanh toán {{ selectedMytvTerm.paidMonths }} tháng, tặng {{ selectedMytvTerm.bonusMonths }} tháng: sử dụng {{ selectedMytvTerm.paidMonths + selectedMytvTerm.bonusMonths }} tháng.</p>
                     </div>
 
+                    <label class="kdol-internet-toggle mb-4">
+                        <input type="checkbox" v-model="showMytvDiscontinued" class="kdol-internet-toggle__input">
+                        Hiện gói dừng bán
+                    </label>
+
                     <div class="kdol-table-wrap">
                         <table class="kdol-mytv-table">
                             <caption class="sr-only">So sánh các gói MyTV theo danh sách kênh được cung cấp</caption>
@@ -2397,7 +2402,7 @@
                                     </th>
                                     <td>{{ pkg.channelCount }}</td>
                                     <td class="kdol-mytv-highlights"><span v-for="(part, index) in getMytvHighlightParts(pkg.highlights)" :key="index" :class="{ 'kdol-mytv-highlight': part.emphasized }">{{ part.text }}</span></td>
-                                    <td class="kdol-mytv-price"><span v-if="pkg.monthlyPrice !== null"><price-amount :value="calculateMytvTotal(pkg.monthlyPrice)">{{ formatPrice(calculateMytvTotal(pkg.monthlyPrice)) }}</price-amount></span></td>
+                                    <td class="kdol-mytv-price"><span v-if="pkg.discontinued" class="kdol-discontinued" title="Dừng phát triển mới từ 01/12/2026">Dừng bán</span><span v-else-if="pkg.monthlyPrice !== null"><price-amount :value="calculateMytvTotal(pkg.monthlyPrice)">{{ formatPrice(calculateMytvTotal(pkg.monthlyPrice)) }}</price-amount></span></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -2584,7 +2589,8 @@
                     mytvPackages: window.KDOL_MYTV?.packages || [],
                     mytvGroups: window.KDOL_MYTV?.groups || [],
                     mytvQuery: '',
-                    activeMytvPackageId: 's',
+                    showMytvDiscontinued: false,
+                    activeMytvPackageId: 'film',
                     activeMytvTermId: 'monthly',
                     includeMytvStb: false,
                     mytvStbPrice: 50000,
@@ -2790,7 +2796,8 @@
                 },
                 filteredMytvPackages() {
                     const query = this.normalizeMytvSearch(this.mytvQuery);
-                    return query ? this.mytvPackages.filter(pkg => pkg.channels.some(channel => this.matchesMytvChannel(channel, query))) : this.mytvPackages;
+                    return this.mytvPackages.filter(pkg => (this.showMytvDiscontinued || !pkg.discontinued)
+                        && (!query || pkg.channels.some(channel => this.matchesMytvChannel(channel, query))));
                 },
                 selectedMytvPackage() {
                     return this.filteredMytvPackages.find(pkg => pkg.id === this.activeMytvPackageId) || this.filteredMytvPackages[0] || null;
@@ -2925,6 +2932,7 @@
                 },
                 internetComparisonOptions() {
                     return this.internetMatrixRows.flatMap(row => Object.entries(row.variants).flatMap(([configuration, plan]) => {
+                        if (row.discontinued) return [];
                         const note = plan.note || '';
                         const choices = note.split(/\s+hoặc\s+/i);
                         const alternatives = choices.length > 1 && /\bMesh\b/i.test(choices[0]) && !/MyTV/i.test(choices[0])
@@ -2977,13 +2985,14 @@
                 internetFilterDefinitions() {
                     const all = { id: '', label: 'Tất cả' };
                     const speeds = new Set([...this.internetAllMatrixRows, ...this.internetAllMobileRows]
+                        .filter(row => !row.discontinued)
                         .map(row => this.getInternetSpeedMbps(row.speed)).filter(speed => speed > 0));
                     return [
                         { id: 'speed', label: 'Tốc độ', options: [all, ...[...speeds].sort((a, b) => a - b)
                             .map(speed => ({ id: String(speed), label: 'Từ ' + (speed >= 1000 ? `${speed / 1000} Gbps` : `${speed} Mbps`) }))] },
                         { id: 'mytv', label: 'MyTV', options: [all,
                             { id: 'yes', label: 'Có MyTV', shortLabel: 'Có' }, { id: 'no', label: 'Không MyTV', shortLabel: 'Không dùng' },
-                            { id: 's', label: 'S1/S2' }, { id: 'flexi', label: 'Flexi' },
+                            { id: 'flexi', label: 'Flexi' },
                             { id: 'film', label: 'Flexi1/Flexi2/Film/Film+' }, { id: 'vip', label: 'VIP' }] },
                         { id: 'mesh', label: 'Mesh', options: [all,
                             { id: '0', label: 'Không Mesh', shortLabel: 'Không dùng' }, { id: '1', label: '1 Mesh', shortLabel: '1 thiết bị' }, { id: '2', label: '2 Mesh', shortLabel: '2 thiết bị' }] },
@@ -2993,14 +3002,15 @@
                     ];
                 },
                 internetMatrixRows() {
-                    if (!this.internetFilterCount) return this.internetAllMatrixRows;
-                    return this.internetAllMatrixRows.map(row => ({ ...row,
+                    const rows = this.internetAllMatrixRows.filter(row => !row.discontinued);
+                    if (!this.internetFilterCount) return rows;
+                    return rows.map(row => ({ ...row,
                         variants: Object.fromEntries(Object.entries(row.variants).filter(([configuration, plan]) =>
                             this.matchesInternetFilters(plan, row, configuration)))
                     })).filter(row => Object.keys(row.variants).length > 0);
                 },
                 internetMobileRows() {
-                    return this.internetAllMobileRows.filter(row => this.matchesInternetFilters(row.plan, row));
+                    return this.internetAllMobileRows.filter(row => !row.discontinued && this.matchesInternetFilters(row.plan, row));
                 },
                 internetAllMatrixRows() {
                     const rows = new Map();
@@ -3026,6 +3036,7 @@
                     return [...rows.values()].map(row => {
                         const preferred = row.variants.none || row.variants['1mesh'] || row.variants['2mesh'];
                         const note = preferred.note || '';
+                        row.discontinued = Object.values(row.variants).some(plan => this.isInternetPlanDiscontinued(row.name, plan.note));
                         const sortOverride = planSortOverrides.get(row.name.toLocaleLowerCase('vi'));
                         row.sortBundle = sortOverride?.bundle || row.bundle;
                         row.colorBundle = sortOverride?.colorBundle || row.bundle;
@@ -3044,7 +3055,9 @@
                 },
                 internetAllMobileRows() {
                     const group = this.internetData.find(group => group.type === `${this.activeInternetRegion}_mobile`);
-                    return group ? group.plans.map(plan => ({ plan, ...this.splitInternetPlanLabel(plan.duration_text), benefits: this.summarizeInternetMobileBenefits(plan.note) })) : [];
+                    return group ? group.plans.map(plan => ({ plan, ...this.splitInternetPlanLabel(plan.duration_text),
+                        discontinued: this.isInternetPlanDiscontinued(this.splitInternetPlanLabel(plan.duration_text).name, plan.note),
+                        benefits: this.summarizeInternetMobileBenefits(plan.note) })) : [];
                 },
                 bhxhVanOptions() {
                     return [
@@ -3998,7 +4011,8 @@
                         this.resetLeasedLineOptions();
                     } else if (srv.id === 'mytv') {
                         this.mytvQuery = '';
-                        this.activeMytvPackageId = 's';
+                        this.showMytvDiscontinued = false;
+                        this.activeMytvPackageId = 'film';
                         this.activeMytvTermId = 'monthly';
                     } else if (srv.id === 'stb') {
                         this.activeStbTab = 'b2c';
@@ -4257,6 +4271,15 @@
                 splitInternetPlanLabel(label) {
                     const match = (label || '').match(/^(.*?)\s*\(([^)]+)\)\s*$/);
                     return { name: match ? match[1].trim() : label, speed: match ? match[2].trim() : '—' };
+                },
+                isInternetPlanDiscontinued(name, note = '') {
+                    const normalize = value => String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi');
+                    if ((this.internetCatalog?.discontinuedPlanNames || []).some(item => normalize(item) === normalize(name))) return true;
+                    const mytv = this.formatInternetMytv(note, name);
+                    if (/\bMyTV\s*\(?\s*S[12]?\b/i.test(mytv)) return true;
+                    // MyTV/App không ghi rõ loại dùng phân loại thành phần hiện có của gói.
+                    return /MyTV/i.test(mytv) && !/MyTV\s*\(?\s*(?:VIP|Flexi|Film)/i.test(mytv)
+                        && /MyTV\(S1\/S2\)/i.test(this.formatInternetMytv('MyTV App', name));
                 },
                 hasInternetFamilyBenefit(plan) {
                     const name = this.splitInternetPlanLabel(plan.duration_text).name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi');

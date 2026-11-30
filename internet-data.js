@@ -5,6 +5,8 @@
  * Không thay giá các gói hiện hữu.
  */
 window.KDOL_INTERNET = {
+    // Dừng phát triển mới từ 01/12/2026 theo văn bản người dùng cung cấp.
+    discontinuedPlanNames: ['HomeTV_B', 'HomeTV Slay', 'HomeTV Slay (TP.HCM)', 'Home Cam Mật', 'Home Cam Sành'],
     configurationOverrides: { 'Home Slay_F': '1mesh', 'Home Cam Sành': '1mesh' },
     priorityPlanNames: ['Home Slay', 'Home Slay_M', 'Home Slay_F'],
     promotionPlanNames: ['Home Slay', 'Home Cam Canh', 'Home Cam Sành', 'Home Cam Mật'],

@@ -40,7 +40,7 @@ test('Mesh filters keep only matching price variants including built-in promotio
     const original = JSON.stringify(state.internetAllMatrixRows);
     state.internetFilters.mesh = '1';
     assert.deepEqual(Object.keys(state.internetMatrixRows.find(row => row.name === 'Home 1').variants), ['1mesh']);
-    assert.deepEqual(Object.keys(state.internetMatrixRows.find(row => row.name === 'Home Cam Sành').variants), ['1mesh']);
+    assert.equal(names(state.internetMatrixRows).includes('Home Cam Sành'), false);
     assert.deepEqual(Object.keys(state.internetMatrixRows.find(row => row.name === 'Home X').variants), ['1mesh']);
     assert.equal(state.internetMobileRows.length, 0);
     state.internetFilters.mesh = '0';
@@ -63,38 +63,38 @@ test('MyTV tiers include mobile bundles and camera filters use actual benefits',
     assert.deepEqual(names(state.internetMatrixRows), ['HomeTV VIP 1', 'HomeTV VIP 3']);
     state.internetFilters.mytv = 's';
     state.internetFilters.camera = '1';
-    assert.deepEqual(names(state.internetMatrixRows), ['Home Cam Sành']);
+    assert.deepEqual(names(state.internetMatrixRows), []);
     state.internetFilters.mytv = 'no';
     assert.deepEqual(names(state.internetMatrixRows), ['Home Slay_F', 'Home Cam Canh']);
     state.internetFilters.camera = '3';
     assert.deepEqual(names(state.internetMatrixRows), ['Home Cam 1', 'Home Cam 2', 'Home Cam 3']);
 });
 
-test('Home Slay_M alternatives cannot satisfy a simultaneous Mesh and MyTV requirement', async () => {
+test('Home Slay_M stays removed under both Mesh and MyTV filters', async () => {
     const state = await loadInternet();
     state.internetFilters.mesh = '1';
     state.internetFilters.mytv = 'no';
-    assert.ok(names(state.internetMatrixRows).includes('Home Slay_M'));
+    assert.equal(names(state.internetMatrixRows).includes('Home Slay_M'), false);
     state.internetFilters.mesh = '0';
     state.internetFilters.mytv = 'yes';
-    assert.ok(names(state.internetMatrixRows).includes('Home Slay_M'));
+    assert.equal(names(state.internetMatrixRows).includes('Home Slay_M'), false);
     state.internetFilters.mesh = '1';
     assert.equal(names(state.internetMatrixRows).includes('Home Slay_M'), false);
 });
 
 test('region changes preserve customer needs and resetting restores all regional prices', async () => {
     const state = await loadInternet();
-    state.internetFilters = { speed: '300', mesh: '0', mytv: 's', camera: '1' };
+    state.internetFilters = { speed: '300', mesh: '0', mytv: 'no', camera: '1' };
     assert.equal(state.internetFilterCount, 4);
-    assert.equal(state.internetMatrixRows.length, 0);
+    assert.deepEqual(names(state.internetMatrixRows), ['Home Cam Canh']);
     state.activeInternetRegion = 'nt';
     state.syncInternetFilters();
-    assert.deepEqual(names(state.internetMatrixRows), ['Home Cam Mật']);
-    assert.equal(Number(state.internetMatrixRows[0].variants.none.price), 220000);
+    assert.deepEqual(names(state.internetMatrixRows), ['Home Cam Canh']);
+    assert.equal(Number(state.internetMatrixRows[0].variants.none.price), 195000);
     state.internetMonths = 12;
     state.includeInternetSetupFee = true;
     state.includeInternetCameraSetupFee = true;
-    assert.equal(state.calculateInternetTotal(220000, state.internetMatrixRows[0].hasCamera), 3040000);
+    assert.equal(state.calculateInternetTotal(195000, state.internetMatrixRows[0].hasCamera), 2740000);
     state.showInternetFilters = true;
     state.openInternetFilter = 'camera';
     state.toggleInternetFilters();
@@ -103,6 +103,7 @@ test('region changes preserve customer needs and resetting restores all regional
     assert.equal(state.internetFilterCount, 4);
     state.resetInternetFilters();
     assert.equal(state.internetFilterCount, 0);
-    assert.deepEqual(names(state.internetMatrixRows), names(state.internetAllMatrixRows));
-    assert.equal(state.internetMobileRows.length, state.internetAllMobileRows.length);
+    assert.deepEqual(names(state.internetMatrixRows), names(state.internetAllMatrixRows.filter(row => !row.discontinued)));
+    assert.equal(state.internetMobileRows.length, state.internetAllMobileRows.filter(row => !row.discontinued).length);
+    assert.equal(state.internetFilterDefinitions.find(filter => filter.id === 'mytv').options.some(option => option.id === 's'), false);
 });

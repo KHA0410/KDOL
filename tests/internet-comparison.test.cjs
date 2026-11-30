@@ -73,9 +73,7 @@ test('camera segment shows actual 350 Mbps and never substitutes a TV or Mesh bu
     select(state, 'Home Slay_F', 1);
     assert.deepEqual(sourceCells(provider(state, 'viettel')), ['J3']);
     assert.equal(provider(state, 'fpt').length, 0);
-    select(state, 'Home Cam Sành', 1);
-    assert.equal(provider(state, 'viettel').length, 0);
-    assert.equal(provider(state, 'fpt').length, 0);
+    assert.equal(state.internetComparisonOptions.some(option => option.name === 'Home Cam Sành'), false);
 });
 
 test('Mesh quantities and download tiers stay distinct; unknown quantities remain explicitly labeled', async () => {
@@ -118,16 +116,14 @@ test('compact component labels preserve Mesh uncertainty, TV extras, upload and 
     assert.ok(components(select(state, 'Home Cam Canh')).includes('Camera · Cloud 1 ngày'));
 });
 
-test('alternative Mesh or MyTV benefits remain separate and respect existing filters without changing plan data', async () => {
+test('a bundle offering Mesh or discontinued MyTV cannot supply comparison prices under any filter', async () => {
     const state = await loadInternet();
     const original = JSON.stringify(state.internetData);
     const options = state.internetComparisonOptions.filter(option => option.name === 'Home Slay_M');
-    assert.equal(options.length, 2);
-    assert.ok(options.some(option => option.hasMesh && !option.tv));
-    assert.ok(options.some(option => !option.hasMesh && option.tv));
+    assert.equal(options.length, 0);
+    assert.equal(state.internetMatrixRows.some(row => row.name === 'Home Slay_M'), false);
     state.internetFilters.mytv = 'yes';
-    assert.equal(state.internetComparisonOptions.filter(option => option.name === 'Home Slay_M').length, 1);
-    assert.equal(state.internetComparisonOptions.find(option => option.name === 'Home Slay_M').hasMesh, false);
+    assert.equal(state.internetComparisonOptions.filter(option => option.name === 'Home Slay_M').length, 0);
     state.internetFilters.mesh = '1';
     assert.equal(state.internetComparisonOptions.some(option => option.name === 'Home Slay_M'), false);
     state.internetFilters.speed = '9999';
@@ -149,14 +145,38 @@ test('plan picker lists unique names while separate component choices preserve c
     assert.equal(state.selectedInternetComparisonPlan.id, home2.id);
     assert.deepEqual(sourceCells(provider(state, 'viettel')), ['E9']);
     const slay = state.internetComparisonPlans.find(plan => plan.name === 'Home Slay_M');
-    assert.deepEqual(Array.from(slay.variants, option => option.configurationLabel), ['1 Mesh', 'TV']);
+    assert.equal(slay, undefined);
     const sanh = state.internetComparisonPlans.find(plan => plan.name === 'Home Cam Sành');
-    assert.equal(sanh.variants.length, 1);
-    assert.equal(sanh.variants[0].meshCount, 1);
-    assert.ok(sanh.variants[0].camera && sanh.variants[0].tv);
-    assert.match(sanh.variants[0].details, /MyTV\(S1\/S2\)/);
+    assert.equal(sanh, undefined);
     state.internetFilters.mesh = '2';
     assert.ok(state.internetComparisonPlans.every(plan => plan.variants.every(option => option.meshCount === 2)));
+});
+
+test('discontinued bundles are removed from Internet and comparison lists in either region', async () => {
+    const state = await loadInternet();
+    for (const region of ['noi', 'nt']) {
+        state.activeInternetRegion = region;
+        for (const row of state.internetAllMatrixRows) {
+            const discontinued = ['HomeTV_B', 'Home Slay_M', 'Home Cam Mật', 'Home Cam Sành'].includes(row.name);
+            assert.equal(row.discontinued, discontinued, row.name);
+            if (discontinued) {
+                assert.equal(state.internetMatrixRows.some(option => option.name === row.name), false);
+                assert.equal(state.internetComparisonOptions.some(option => option.name === row.name), false);
+            }
+        }
+        assert.equal(state.internetMatrixRows.some(row => row.name === 'Home Cam Sành'), false);
+        assert.ok(state.internetComparisonOptions.some(option => option.name === 'Home Cam Canh'));
+    }
+    assert.equal(state.isInternetPlanDiscontinued(' HOMETV  SLAY (TP.HCM) '), true);
+    assert.equal(state.isInternetPlanDiscontinued('Home Slay_F'), false);
+    for (const component of ['MyTV S', 'MyTV S1 (App)', 'MyTV S2', 'MyTV(S1/S2)', '1 App MyTV']) {
+        assert.equal(state.isInternetPlanDiscontinued('Gói mới', component), true, component);
+    }
+    for (const component of ['MyTV VIP App', 'MyTV Flexi', 'MyTV Film+', 'MyTV Nâng cao (App)', '01 Camera Indoor']) {
+        assert.equal(state.isInternetPlanDiscontinued('Gói mới', component), false, component);
+    }
+    assert.equal(state.isInternetPlanDiscontinued('HomeTV 1', 'MyTV App'), false);
+    assert.equal(state.isInternetPlanDiscontinued('Home Đỉnh', 'MyTV'), false);
 });
 
 test('comparison price differences state their direction and modal restores trigger focus', async () => {
