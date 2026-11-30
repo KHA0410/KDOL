@@ -1,0 +1,171 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { spawnSync } = require('node:child_process');
+const core = require('../quotation-core.js');
+const template = require('../quotation-template.js');
+const catalog = require('../quotation-catalog.js');
+const { readPlans } = require('./helpers/pricing.cjs');
+
+function validQuote() {
+    return { ...core.defaults(), salesUnit: 'TRUNG TÂM KINH DOANH', unitCode: 'KD', quoteNumber: '123', date: '2026-11-30', subject: 'Internet doanh nghiệp',
+        customerName: 'Công ty Ánh Dương', customerAddress: '123 Nguyễn Huệ, TP. Hồ Chí Minh', taxCode: '0312345678',
+        installationAddresses: 'Địa chỉ thứ nhất\nĐịa chỉ thứ hai', recipientName: 'Nguyễn Văn An', recipientPhone: '0901234567', recipientEmail: 'khach@example.com',
+        contactName: 'Trần Thị Bình', contactPhone: '0912345678', contactEmail: 'binh@vnpt.vn', directorName: 'Lê Văn Cường',
+        lines: [{ ...core.blankLine(), description: 'FiberEco – 12 tháng', wired: true, unitPrice: 200000, quantity: 12 }] };
+}
+
+test('VAT totals retain included prices without taxing them twice, and group mixed rates', () => {
+    const quote = validQuote();
+    quote.lines = [
+        { ...core.blankLine(), quantity: 3, unitPrice: 108001, taxRate: 8, priceBasis: 'included' },
+        { ...core.blankLine(), quantity: 2, unitPrice: 100000, taxRate: 10 },
+        { ...core.blankLine(), quantity: 1, unitPrice: 50000, taxRate: 0 }
+    ];
+    assert.deepEqual(core.totals(quote), { net: 550003, tax: 44000, gross: 594003, taxes: [{ rate: 0, amount: 0 }, { rate: 8, amount: 24000 }, { rate: 10, amount: 20000 }] });
+    for (const bad of ['', -1, Infinity, NaN]) assert.equal(core.calculateLine({ ...quote.lines[0], unitPrice: bad }), null);
+    assert.equal(core.calculateLine({ ...quote.lines[0], quantity: 0 }), null);
+    assert.equal(core.calculateLine({ ...quote.lines[0], quantity: 1e20 }), null);
+});
+
+test('export blocks missing required customer details, wired addresses and nationwide references', () => {
+    const quote = validQuote();
+    assert.deepEqual(core.validate(quote), []);
+    quote.installationAddresses = '';
+    assert.ok(core.validate(quote).some(error => error.field === 'installationAddresses'));
+    quote.framework = true;
+    assert.equal(core.validate(quote).some(error => error.field === 'installationAddresses'), false);
+    quote.territory = 'toàn quốc';
+    assert.ok(core.validate(quote).some(error => error.field === 'nationwideReference'));
+    quote.nationwideReference = 'Văn bản triển khai đa điểm 123';
+    quote.customerName = '';
+    assert.throws(() => core.documentEntries(quote, template), /kính gửi/);
+    for (const date of ['', '2026-02-30', '2026-99-99']) {
+        quote.date = date;
+        assert.ok(core.validate(quote).some(error => error.field === 'date'));
+    }
+});
+
+test('unit prices display whole dong while quantities and VAT retain their calculation precision', () => {
+    const quote = validQuote();
+    quote.lines = [{ ...core.blankLine(), description: 'Dịch vụ', quantity: 2.5, unitPrice: 645000, taxRate: 10, priceBasis: 'included' }];
+    assert.deepEqual(core.totals(quote), { net: 1465909, tax: 146591, gross: 1612500, taxes: [{ rate: 10, amount: 146591 }] });
+    for (const output of [core.preview(quote, template), core.documentEntries(quote, template)['word/document.xml']]) {
+        assert.ok(output.includes('586.364'));
+        assert.ok(output.includes('1.465.909'));
+        assert.ok(output.includes('2,5'));
+        assert.equal(output.includes('586.363,64'), false);
+    }
+    const html = core.preview(quote, template);
+    const xml = core.documentEntries(quote, template)['word/document.xml'];
+    assert.ok(html.includes('data-quote-row="0"'));
+    assert.ok(html.includes('data-quote-field="unitPrice"'));
+    assert.ok(html.includes('data-quote-field="customerName"'));
+    assert.equal(xml.includes('data-quote-'), false);
+    assert.equal(xml.includes('quote-preview-active'), false);
+});
+
+test('HTML and DOCX keep mandatory clauses, escape customer content and attach multiple addresses', () => {
+    const quote = validQuote();
+    quote.customerName = 'A & B <script>alert(1)</script> {{total}} __KDOL_ROWS__';
+    quote.lines[0].description = 'Dịch vụ <b>không phải HTML</b>\nDòng thứ hai {{customerName}}';
+    quote.extraNotes = 'Không gồm thiết bị < & >';
+    const html = core.preview(quote, template);
+    const xml = core.documentEntries(quote, template)['word/document.xml'];
+    for (const output of [html, xml]) {
+        assert.ok(output.replace(/<[^>]*>/g, '').includes('Báo giá có giá trị pháp lý là báo giá được xác thực bởi chữ ký và đóng dấu bởi đơn vị có chức năng bán hàng của VNPT. Quý khách hàng vui lòng không chấp nhận các báo giá không được xác thực.'));
+        assert.ok(output.includes('PHỤ LỤC ĐỊA CHỈ LẮP ĐẶT / SỬ DỤNG'));
+        assert.ok(output.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+        assert.ok(output.includes('{{total}} __KDOL_ROWS__'));
+        assert.ok(output.includes('Dòng thứ hai {{customerName}}'));
+        assert.equal(output.includes('HƯỚNG DẪN SỬ DỤNG MẪU'), false);
+    }
+    assert.equal(xml.includes('FF0000'), false);
+    assert.ok(xml.includes('<w:br/>'));
+    assert.ok(xml.includes('w:left="1418"'));
+    assert.ok(xml.includes('w:right="850"'));
+    assert.ok(xml.includes('w:top="1134"'));
+    assert.ok(xml.includes('<w:tblHeader'));
+});
+
+test('installation opt-out removes the whole row and annex from preview/PDF and Word without losing saved addresses', () => {
+    const quote = validQuote();
+    const addresses = quote.installationAddresses;
+    assert.equal(quote.omitInstallationAddress, false);
+    quote.omitInstallationAddress = true;
+    for (const output of [core.preview(quote, template), core.documentEntries(quote, template)['word/document.xml']]) {
+        const text = output.replace(/<[^>]*>/g, '');
+        assert.equal(text.includes('Địa chỉ lắp đặt / sử dụng'), false);
+        assert.equal(text.includes('PHỤ LỤC ĐỊA CHỈ'), false);
+        assert.equal(text.includes('Địa chỉ thứ nhất'), false);
+        assert.ok(text.includes(quote.customerName));
+        assert.ok(text.includes(quote.taxCode));
+        assert.ok(text.includes('Địa chỉ giao dịch'));
+    }
+    assert.equal(quote.installationAddresses, addresses);
+    quote.installationAddresses = '';
+    assert.equal(core.validate(quote).some(error => error.field === 'installationAddresses'), false);
+    quote.omitInstallationAddress = false;
+    assert.ok(core.validate(quote).some(error => error.field === 'installationAddresses'));
+    quote.installationAddresses = addresses;
+    for (const output of [core.preview(quote, template), core.documentEntries(quote, template)['word/document.xml']]) {
+        assert.ok(output.replace(/<[^>]*>/g, '').includes('Địa chỉ lắp đặt / sử dụng'));
+        assert.ok(output.includes('PHỤ LỤC ĐỊA CHỈ'));
+    }
+});
+
+test('native DOCX ZIP has correct CRC and parseable XML, expanded price rows and no editor add-ins', () => {
+    const quote = validQuote();
+    quote.lines.push({ ...core.blankLine(), description: 'Phí khởi tạo', unitPrice: 272727 });
+    const bytes = core.zip(core.documentEntries(quote, template));
+    assert.equal(Buffer.from(bytes).readUInt32LE(0), 0x04034b50);
+    const script = `import io,sys,zipfile,xml.etree.ElementTree as E
+z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))
+assert z.testzip() is None
+assert len(z.namelist())==5
+for name in z.namelist(): E.fromstring(z.read(name))
+n={'w':'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
+r=E.fromstring(z.read('word/document.xml'))
+t=r.find('w:body',n).findall('w:tbl',n)[1]
+assert len(t.findall('w:tr',n))==5
+assert all(len(row.findall('w:tc',n))==7 for row in t.findall('w:tr',n)[:-1])
+assert b'{{' not in z.read('word/document.xml')
+print('DOCX package verified')`;
+    const result = spawnSync('python', ['-c', script], { input: bytes, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+});
+
+test('package chooser applies current local corrections and excludes all discontinued MyTV components', () => {
+    const sandbox = { window: {} };
+    vm.createContext(sandbox);
+    for (const file of ['internet-data.js', 'internet-business-data.js', 'mytv-data.js', 'invoice-data.js', 'pos-data.js', 'bhxh-data.js', 'cloud-data.js', 'cloud-pricing.js', 'leased-line-data.js', 'econtract-data.js', 'hkd-data.js']) {
+        vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), sandbox);
+    }
+    const plans = catalog.build(readPlans(['internet', 'invoice']), sandbox.window);
+    assert.ok(plans.length > 300);
+    assert.ok(plans.every(plan => Number.isFinite(plan.unitPrice)));
+    assert.equal(plans.some(plan => /HomeTV_B|Home Slay_M|Home Cam Sành|Home Cam Mật/.test(plan.label)), false);
+    assert.equal(plans.some(plan => plan.service === 'Truyền hình MyTV' && /^MyTV S\d? –/.test(plan.label)), false);
+    assert.ok(plans.some(plan => plan.label.includes('HomeTV 1')));
+    assert.ok(plans.some(plan => plan.label.includes('Home Slay_F')));
+    assert.ok(plans.some(plan => plan.label.includes('MyTV Flexi 1')));
+    const invoice = plans.find(plan => plan.label.includes('Hóa đơn') && /300\b/.test(plan.label));
+    assert.ok(invoice);
+    const canh = plans.find(plan => /Home Cam Canh.*Ngoại thành.*1 tháng$/.test(plan.label));
+    assert.equal(canh.unitPrice, 195000);
+    assert.equal(canh.priceBasis, 'included');
+    assert.equal(canh.wired, true);
+    const cloud = plans.find(plan => plan.service === 'VNPT Cloud' && /SmartCloud cơ bản – SMC 01/.test(plan.label));
+    assert.equal(cloud.unitPrice, 125000);
+    assert.equal(cloud.priceBasis, 'excluded');
+    const leased = plans.find(plan => plan.label === 'Leased Line Quốc tế 1 Mbps – 1 tháng');
+    assert.equal(leased.unitPrice, 2680000);
+    assert.equal(leased.wired, true);
+    assert.ok(plans.some(plan => plan.label === 'eContract SaaS – E50'));
+    assert.ok(plans.some(plan => plan.service === 'Combo hộ kinh doanh'));
+    const transmission = readPlans(['invoice']).find(plan => plan.plan_group === 'invoice_nt');
+    const transmissionPlan = plans.find(plan => plan.label.includes(transmission.duration_text));
+    assert.equal(transmissionPlan.unitPrice, Number(transmission.price));
+});

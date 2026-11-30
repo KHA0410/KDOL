@@ -15,6 +15,7 @@
     </script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="data-source.js"></script>
     <script src="mytv-data.js"></script>
     <script src="mesh-data.js"></script>
     <script src="stb-data.js?v=20261119-2"></script>
@@ -48,6 +49,9 @@
                 KDOL <span class="hidden md:inline text-sm font-normal opacity-80 pl-2 ml-2 border-l border-white/30">Công cụ tra cứu giá cước nhanh</span>
             </h1>
             <div class="kdol-header-actions">
+                <a href="bao-gia.html" target="_blank" rel="noopener noreferrer" class="kdol-header-trigger" aria-label="Lập và xuất báo giá (mở trang mới)" title="Lập báo giá">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+                </a>
                 <button ref="calculatorTrigger" type="button" class="kdol-header-trigger" @click="openCalculator" aria-haspopup="dialog" aria-controls="calculator-dialog" aria-label="Mở máy tính" title="Máy tính">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8v4H8zM8 14h1m3 0h1m3 0h0M8 18h1m3 0h1m3 0h0"/></svg>
                 </button>
@@ -2452,8 +2456,8 @@
     </div>
 
     <script>
-        const SUPABASE_URL = 'https://aqzglanxpnvilfscfbhz.supabase.co';
-        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFxemdsYW54cG52aWxmc2NmYmh6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQxNDI2NTIsImV4cCI6MjEwOTcxODY1Mn0.LBSKKYHO334uY6x0OkO0G9a7o6UDXE1JeonDeto97cY';
+        const SUPABASE_URL = window.KDOL_DATA_SOURCE.url;
+        const SUPABASE_KEY = window.KDOL_DATA_SOURCE.anonKey;
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
         const { createApp } = Vue;

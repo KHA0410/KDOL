@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Lập báo giá | KDOL</title>
+    <link rel="icon" href="assets/kdol-icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css?v=20261130-quote-follow">
+    <script defer src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script defer src="data-source.js"></script>
+    <script defer src="quotation-plans.js"></script>
+    <script defer src="internet-data.js"></script>
+    <script defer src="internet-business-data.js"></script>
+    <script defer src="mytv-data.js"></script>
+    <script defer src="invoice-data.js"></script>
+    <script defer src="bhxh-data.js"></script>
+    <script defer src="pos-data.js"></script>
+    <script defer src="receipt-data.js"></script>
+    <script defer src="smartca-usage-data.js"></script>
+    <script defer src="smartca-household-data.js"></script>
+    <script defer src="camera-data.js"></script>
+    <script defer src="mesh-data.js"></script>
+    <script defer src="hkd-data.js"></script>
+    <script defer src="econtract-data.js"></script>
+    <script defer src="cloud-data.js"></script>
+    <script defer src="cloud-pricing.js"></script>
+    <script defer src="leased-line-data.js"></script>
+    <script defer src="quotation-template.js?v=20261130-format2"></script>
+    <script defer src="quotation-core.js?v=20261130-preview-follow"></script>
+    <script defer src="quotation-catalog.js"></script>
+    <script defer src="quotation-page.js?v=20261130-preview-follow"></script>
+</head>
+<body class="kdol-quote-body">
+    <div id="quotation-app" v-cloak>
+        <header class="kdol-quote-header">
+            <a class="kdol-quote-brand" href="index.html">KDOL</a>
+            <div class="kdol-quote-header-title"><h1>Lập báo giá</h1><p>Mẫu KHTCDN · QĐ 289</p></div>
+            <div class="kdol-quote-export-actions">
+                <button type="button" class="kdol-quote-button kdol-quote-button--light" @click="exportWord">Xuất Word</button>
+                <button type="button" class="kdol-quote-button kdol-quote-button--light" @click="exportPdf" :disabled="!previewReady">PDF / In</button>
+            </div>
+        </header>
+        <main class="kdol-quote-layout">
+            <form class="kdol-quote-editor" @submit.prevent="exportWord" @focusin="followInput" @click="followInput" novalidate>
+                <p class="kdol-quote-intro">Điền thông tin, thêm dịch vụ và kiểm tra bản xem trước. Các mục có dấu <strong>*</strong> cần hoàn tất trước khi xuất.</p>
+                <div v-if="errors.length" class="kdol-quote-errors" role="alert" tabindex="-1" ref="errorSummary">
+                    <strong>Cần bổ sung thông tin</strong>
+                    <ul><li v-for="(error, i) in errors" :key="i"><a :href="'#quote-' + error.field" @click.prevent="focusError(error.field)">{{ error.message }}</a></li></ul>
+                </div>
+                <p v-if="message" class="kdol-quote-message" role="status">{{ message }}</p>
+                <fieldset class="kdol-quote-section">
+                    <legend>Thông tin báo giá</legend>
+                    <div class="kdol-quote-fields">
+                        <label class="kdol-quote-field kdol-quote-field--wide" for="quote-salesUnit">Đơn vị bán hàng *<input id="quote-salesUnit" v-model="form.salesUnit" autocomplete="organization" required :aria-invalid="hasError('salesUnit')" placeholder="Tên đơn vị bán hàng"></label>
+                        <label class="kdol-quote-field" for="quote-quoteNumber">Số báo giá *<input id="quote-quoteNumber" v-model="form.quoteNumber" required :aria-invalid="hasError('quoteNumber')" placeholder="Số thứ tự"></label>
+                        <label class="kdol-quote-field" for="quote-unitCode">Mã đơn vị *<input id="quote-unitCode" v-model="form.unitCode" required :aria-invalid="hasError('unitCode')" placeholder="Phần sau BG-VNPT.TPHCM-"></label>
+                        <label class="kdol-quote-field" for="quote-date">Ngày báo giá *<input id="quote-date" v-model="form.date" type="date" required :aria-invalid="hasError('date')"></label>
+                        <label class="kdol-quote-field" for="quote-validDays">Hiệu lực (ngày) *<input id="quote-validDays" v-model="form.validDays" type="number" min="1" step="1" required :aria-invalid="hasError('validDays')"></label>
+                        <label class="kdol-quote-field kdol-quote-field--wide" for="quote-subject">Về việc cung cấp *<textarea id="quote-subject" v-model="form.subject" rows="2" required :aria-invalid="hasError('subject')" placeholder="Sản phẩm, dịch vụ hoặc giải pháp"></textarea></label>
+                    </div>
+                </fieldset>
+                <fieldset class="kdol-quote-section">
+                    <legend>Khách hàng</legend>
+                    <div class="kdol-quote-fields">
+                        <label class="kdol-quote-field kdol-quote-field--wide" for="quote-customerName">Kính gửi *<input id="quote-customerName" v-model="form.customerName" required :aria-invalid="hasError('customerName')" placeholder="Tên công ty / nhân sự nhận báo giá"></label>
+                        <label class="kdol-quote-field kdol-quote-field--wide" for="quote-customerAddress">Địa chỉ giao dịch *<textarea id="quote-customerAddress" v-model="form.customerAddress" rows="2" required :aria-invalid="hasError('customerAddress')"></textarea></label>
+                        <label class="kdol-quote-field" for="quote-taxCode">Mã số thuế *<input id="quote-taxCode" v-model="form.taxCode" required :aria-invalid="hasError('taxCode')" inputmode="numeric"></label>
+                        <label class="kdol-quote-field" for="quote-recipientName">Người nhận báo giá *<input id="quote-recipientName" v-model="form.recipientName" required :aria-invalid="hasError('recipientName')" autocomplete="name"></label>
+                        <label class="kdol-quote-field" for="quote-recipientPhone">Điện thoại người nhận *<input id="quote-recipientPhone" v-model="form.recipientPhone" type="tel" required :aria-invalid="hasError('recipientPhone')" autocomplete="tel"></label>
+                        <label class="kdol-quote-field" for="quote-recipientEmail">Email người nhận *<input id="quote-recipientEmail" v-model="form.recipientEmail" type="email" required :aria-invalid="hasError('recipientEmail')" autocomplete="email"></label>
+                        <label class="kdol-quote-field kdol-quote-field--wide" for="quote-installationAddresses">Địa chỉ lắp đặt / sử dụng {{ needsInstallation ? '*' : '' }}<textarea id="quote-installationAddresses" v-model="form.installationAddresses" rows="3" :disabled="form.omitInstallationAddress" :required="needsInstallation" :aria-invalid="!form.omitInstallationAddress && hasError('installationAddresses')" placeholder="Mỗi địa chỉ một dòng; nhiều địa chỉ sẽ tự tạo phụ lục."></textarea></label>
+                    </div>
+                    <label class="kdol-quote-check"><input type="checkbox" v-model="form.omitInstallationAddress" data-preview-field="omitInstallationAddress">Không hiển thị dòng địa chỉ lắp đặt / sử dụng</label>
+                    <label class="kdol-quote-check"><input type="checkbox" v-model="form.framework" data-preview-field="framework" :disabled="form.omitInstallationAddress">Báo giá chính sách khung (chưa xác định địa chỉ lắp đặt)</label>
+                </fieldset>
+                <fieldset class="kdol-quote-section">
+                    <legend>Nội dung và giá dịch vụ</legend>
+                    <div class="kdol-quote-picker">
+                        <div class="kdol-quote-fields">
+                            <label class="kdol-quote-field" for="quote-service">Dịch vụ<select id="quote-service" v-model="service"><option value="">Tất cả dịch vụ</option><option v-for="name in services" :key="name">{{ name }}</option></select></label>
+                            <label class="kdol-quote-field" for="quote-search">Tìm gói<input id="quote-search" v-model="query" type="search" placeholder="Tên gói, kỳ hạn, khu vực…"></label>
+                            <label class="kdol-quote-field kdol-quote-field--wide" for="quote-package">Chọn gói<select id="quote-package" v-model="selectedPackage"><option value="">Chọn gói để điền nội dung và giá</option><option v-for="plan in matchingPackages" :key="plan.id" :value="plan.id">{{ plan.label }} · {{ money(plan.unitPrice) }}đ {{ plan.priceBasis === 'included' ? '(đã VAT)' : '(chưa VAT)' }}</option></select></label>
+                        </div>
+                        <div class="kdol-quote-row-actions"><button class="kdol-quote-button" type="button" @click="addPackage" :disabled="!selectedPackage">Thêm gói đã chọn</button><button class="kdol-quote-button kdol-quote-button--secondary" type="button" @click="addManual">Tự nhập nội dung</button></div>
+                        <p class="kdol-quote-hint" role="status">{{ catalogStatus }} · {{ matchingPackages.length }} lựa chọn.</p>
+                        <p class="kdol-quote-hint">Giá danh mục là giá gốc. Kiểm tra kỳ hạn, VAT và thêm các phí khởi tạo, thiết bị hoặc chiết khấu theo báo giá thực tế.</p>
+                    </div>
+                    <article v-for="(line, index) in form.lines" :key="line.key" class="kdol-quote-line" :id="'quote-line-' + index" :data-preview-row="index" tabindex="-1" :aria-label="'Dòng ' + (index + 1)">
+                        <div class="kdol-quote-line-heading"><strong>Dòng {{ index + 1 }}</strong><button class="kdol-quote-remove" type="button" @click="removeLine(index)" :aria-label="'Xóa dòng ' + (index + 1)">Xóa</button></div>
+                        <div class="kdol-quote-fields">
+                            <label class="kdol-quote-field kdol-quote-field--wide">Nội dung *<textarea v-model="line.description" data-preview-field="description" rows="3" required></textarea></label>
+                            <label class="kdol-quote-field">Đơn vị tính *<input v-model="line.unit" data-preview-field="unit" required></label>
+                            <label class="kdol-quote-field">Số lượng *<input v-model="line.quantity" data-preview-field="quantity" type="number" min="0.001" step="any" required></label>
+                            <label class="kdol-quote-field">Đơn giá nhập (đ) *<input v-model="line.unitPrice" data-preview-field="unitPrice" type="number" min="0" step="any" inputmode="decimal" required></label>
+                            <label class="kdol-quote-field">Cơ sở giá<select v-model="line.priceBasis" data-preview-field="priceBasis" aria-label="Cơ sở giá"><option value="excluded">Chưa gồm VAT</option><option value="included">Đã gồm VAT</option></select></label>
+                            <label class="kdol-quote-field">VAT<select v-model.number="line.taxRate" data-preview-field="taxRate" aria-label="VAT"><option :value="0">0%</option><option :value="5">5%</option><option :value="8">8%</option><option :value="10">10%</option></select></label>
+                            <div class="kdol-quote-line-total">Thành tiền đã VAT<strong>{{ lineResult(line) ? money(lineResult(line).gross) + ' đ' : '—' }}</strong></div>
+                            <label class="kdol-quote-field kdol-quote-field--wide">Ghi chú dòng<textarea v-model="line.note" data-preview-field="note" rows="2"></textarea></label>
+                        </div>
+                        <label class="kdol-quote-check"><input type="checkbox" v-model="line.wired" data-preview-field="wired">Dịch vụ có dây, cần địa chỉ lắp đặt</label>
+                    </article>
+                    <button class="kdol-quote-button kdol-quote-button--secondary" type="button" @click="addManual">Thêm dòng tự nhập</button>
+                    <dl class="kdol-quote-totals" aria-live="polite"><div><dt>Trước thuế</dt><dd>{{ total ? money(total.net) + ' đ' : '—' }}</dd></div><div><dt>Thuế VAT</dt><dd>{{ total ? money(total.tax) + ' đ' : '—' }}</dd></div><div><dt>Tổng thanh toán</dt><dd>{{ total ? money(total.gross) + ' đ' : '—' }}</dd></div></dl>
+                </fieldset>
+                <fieldset class="kdol-quote-section">
+                    <legend>Liên hệ và ký báo giá</legend>
+                    <div class="kdol-quote-fields">
+                        <label class="kdol-quote-field kdol-quote-field--wide" for="quote-contactName">Đầu mối VNPT *<input id="quote-contactName" v-model="form.contactName" required :aria-invalid="hasError('contactName')"></label>
+                        <label class="kdol-quote-field" for="quote-contactPhone">Điện thoại đầu mối *<input id="quote-contactPhone" v-model="form.contactPhone" type="tel" required :aria-invalid="hasError('contactPhone')"></label>
+                        <label class="kdol-quote-field" for="quote-contactEmail">Email VNPT *<input id="quote-contactEmail" v-model="form.contactEmail" type="email" required :aria-invalid="hasError('contactEmail')"></label>
+                        <label class="kdol-quote-field" for="quote-territory">Địa bàn áp dụng *<select id="quote-territory" v-model="form.territory"><option>TP. Hồ Chí Minh</option><option>toàn quốc</option></select></label>
+                        <label v-if="form.territory === 'toàn quốc'" class="kdol-quote-field kdol-quote-field--wide" for="quote-nationwideReference">Văn bản hướng dẫn áp dụng toàn quốc / đa điểm *<input id="quote-nationwideReference" v-model="form.nationwideReference" required :aria-invalid="hasError('nationwideReference')" placeholder="Số và ngày văn bản hướng dẫn"></label>
+                        <label class="kdol-quote-field" for="quote-directorUnit">Đơn vị sau chức danh GIÁM ĐỐC<input id="quote-directorUnit" v-model="form.directorUnit"></label>
+                        <label class="kdol-quote-field" for="quote-directorName">Họ tên giám đốc *<input id="quote-directorName" v-model="form.directorName" required :aria-invalid="hasError('directorName')"></label>
+                        <label class="kdol-quote-field kdol-quote-field--wide" for="quote-extraNotes">Các lưu ý khác<textarea id="quote-extraNotes" v-model="form.extraNotes" rows="4" placeholder="Điều kiện dịch vụ, thiết bị chưa bao gồm, thời gian triển khai…"></textarea></label>
+                    </div>
+                    <p class="kdol-quote-hint">Theo mẫu, báo giá cần được ký số và đóng dấu của lãnh đạo đơn vị bán hàng. File xuất dành để kiểm tra và ký phát hành.</p>
+                </fieldset>
+            </form>
+            <section class="kdol-quote-preview" aria-labelledby="quote-preview-title">
+                <div class="kdol-quote-preview-heading"><h2 id="quote-preview-title">Xem trước</h2><span>A4 · Times New Roman · 13 pt</span></div>
+                <p v-if="activePreview" class="kdol-quote-preview-location" role="status">Đang soạn: {{ activePreview.label }}</p>
+                <p class="kdol-quote-hint">PDF: mở “PDF / In”, chọn “Lưu dưới dạng PDF”, khổ A4, tỉ lệ 100% và tắt đầu trang/chân trang của trình duyệt.</p>
+                <iframe ref="previewFrame" title="Bản xem trước báo giá" :srcdoc="previewHtml" sandbox="allow-same-origin allow-modals" @load="onPreviewLoad"></iframe>
+            </section>
+        </main>
+    </div>
+    <noscript>Vui lòng bật JavaScript để lập và xuất báo giá.</noscript>
+</body>
+</html>

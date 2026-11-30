@@ -1,0 +1,315 @@
+"""Prepare the supplied DOCX as an editable browser template, retaining its layout.
+
+Usage: python scripts/prepare-quotation-template.py <path-to-original.docx>
+The original file is read only. No macros, add-ins or document instructions are executed.
+"""
+from copy import deepcopy
+from pathlib import Path
+from zipfile import ZipFile
+import html
+import json
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+NS = {'w': W}
+ET.register_namespace('w', W)
+ET.register_namespace('r', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships')
+
+
+def text(node):
+    return ''.join(part.text or '' for part in node.findall('.//w:t', NS))
+
+
+def replace_text(paragraph, original, replacement):
+    """Replace only placeholder characters; retain every run, style and tab."""
+    nodes = paragraph.findall('.//w:t', NS)
+    combined = ''.join(node.text or '' for node in nodes)
+    if combined.count(original) != 1:
+        raise ValueError(f'Expected one occurrence of {original!r}: {combined!r}')
+    start = combined.index(original)
+    end = start + len(original)
+    position = 0
+    inserted = False
+    for node in nodes:
+        content = node.text or ''
+        next_position = position + len(content)
+        if position < end and next_position > start:
+            prefix = content[:max(0, start - position)]
+            suffix = content[max(0, end - position):]
+            node.text = prefix + (replacement if not inserted else '') + suffix
+            node.set('{http://www.w3.org/XML/1998/namespace}space', 'preserve')
+            inserted = True
+        position = next_position
+
+
+def replace_placeholder(paragraph, replacement):
+    placeholder = re.search(r'\[[^\]]*\]', text(paragraph))
+    if placeholder is None:
+        raise ValueError(f'No editable placeholder in {text(paragraph)!r}')
+    replace_text(paragraph, placeholder.group(), replacement)
+
+
+def append_text(paragraph, replacement):
+    run = ET.SubElement(paragraph, f'{{{W}}}r')
+    previous = paragraph.findall('w:r', NS)[:-1]
+    properties = previous[-1].find('w:rPr', NS) if previous else None
+    if properties is not None:
+        run.append(deepcopy(properties))
+    ET.SubElement(run, f'{{{W}}}t', {'{http://www.w3.org/XML/1998/namespace}space': 'preserve'}).text = replacement
+
+
+def set_text(paragraph, value):
+    run = paragraph.find('w:r', NS)
+    properties = deepcopy(run.find('w:rPr', NS)) if run is not None else None
+    for child in list(paragraph):
+        if child.tag != f'{{{W}}}pPr':
+            paragraph.remove(child)
+    run = ET.SubElement(paragraph, f'{{{W}}}r')
+    if properties is not None:
+        run.append(properties)
+    ET.SubElement(run, f'{{{W}}}t', {'{http://www.w3.org/XML/1998/namespace}space': 'preserve'}).text = value
+
+
+def set_cell(cell, value):
+    paragraphs = cell.findall('w:p', NS)
+    set_text(paragraphs[0], value)
+    for p in paragraphs[1:]:
+        cell.remove(p)
+
+
+def value(node, path, attr='val', default=None):
+    child = node.find(path, NS)
+    return child.get(f'{{{W}}}{attr}', default) if child is not None else default
+
+
+def paragraph_html(p):
+    css = []
+    align = value(p, 'w:pPr/w:jc')
+    if align:
+        css.append('text-align:' + {'both': 'justify'}.get(align, align))
+    for field, prop in [('before', 'margin-top'), ('after', 'margin-bottom')]:
+        amount = value(p, 'w:pPr/w:spacing', field)
+        if amount:
+            css.append(f'{prop}:{int(amount) / 20:g}pt')
+    indent = value(p, 'w:pPr/w:ind', 'left')
+    if indent:
+        css.append(f'margin-left:{int(indent) / 20:g}pt')
+    first = value(p, 'w:pPr/w:ind', 'firstLine')
+    hanging = value(p, 'w:pPr/w:ind', 'hanging')
+    if first or hanging:
+        css.append(f'text-indent:{(int(first) if first else -int(hanging)) / 20:g}pt')
+    line = value(p, 'w:pPr/w:spacing', 'line')
+    rule = value(p, 'w:pPr/w:spacing', 'lineRule', 'auto')
+    if line:
+        css.append(f'line-height:{int(line) / 240:g}' if rule == 'auto' else f'line-height:{int(line) / 20:g}pt')
+    if p.find('w:pPr/w:keepNext', NS) is not None:
+        css.append('break-after:avoid')
+    segments = ['']
+    for run in p.findall('w:r', NS):
+        style = []
+        if value(run, 'w:rPr/w:b', default='1') not in ['0', 'false', 'off'] and run.find('w:rPr/w:b', NS) is not None:
+            style.append('font-weight:bold')
+        if value(run, 'w:rPr/w:i', default='1') not in ['0', 'false', 'off'] and run.find('w:rPr/w:i', NS) is not None:
+            style.append('font-style:italic')
+        underline = value(run, 'w:rPr/w:u')
+        if underline and underline != 'none':
+            style.append('text-decoration:underline')
+        vertical = value(run, 'w:rPr/w:vertAlign')
+        if vertical in ['superscript', 'subscript']:
+            style.extend(['vertical-align:' + ('super' if vertical == 'superscript' else 'sub'), 'font-size:65%'])
+        size = value(run, 'w:rPr/w:sz')
+        if size and vertical not in ['superscript', 'subscript']:
+            style.append(f'font-size:{int(size) / 2:g}pt')
+        for child in run:
+            if child.tag == f'{{{W}}}tab':
+                segments.append('')
+            elif child.tag in [f'{{{W}}}br', f'{{{W}}}cr']:
+                segments[-1] += '<br>'
+            elif child.tag == f'{{{W}}}t' and child.text:
+                segments[-1] += f'<span style="{";".join(style)}">{html.escape(child.text)}</span>'
+    if len(segments) > 1:
+        stops = [int(tab.get(f'{{{W}}}pos')) for tab in p.findall('w:pPr/w:tabs/w:tab', NS)]
+        start = int(indent or 0) + int(first or 0) - int(hanging or 0)
+        rendered = ''
+        for index, segment in enumerate(segments[:-1]):
+            stop = stops[index] if index < len(stops) else start + 720
+            width = (stop - start) / 20
+            rendered += f'<span class="quote-tab-prefix" style="display:inline-block;width:{width:g}pt;text-indent:0;white-space:pre">{segment}</span>'
+            start = stop
+        rendered += segments[-1]
+    else:
+        rendered = segments[0]
+    return f'<p style="{";".join(css)}">{rendered or "&nbsp;"}</p>'
+
+
+def row_html(row, table):
+    cells = []
+    for cell in row.findall('w:tc', NS):
+        css = []
+        for side in ['top', 'right', 'bottom', 'left']:
+            margin = value(cell, 'w:tcPr/w:tcMar/w:' + side, 'w')
+            if margin is None:
+                margin = value(table, 'w:tblPr/w:tblCellMar/w:' + side, 'w', '0')
+            css.append(f'padding-{side}:{int(margin) / 20:g}pt')
+            border = cell.find('w:tcPr/w:tcBorders/w:' + side, NS)
+            if border is not None and border.get(f'{{{W}}}val') not in ['none', 'nil']:
+                size = int(border.get(f'{{{W}}}sz', '4')) / 8
+                css.append(f'border-{side}:{size:g}pt solid #000')
+        fill = value(cell, 'w:tcPr/w:shd', 'fill')
+        if fill and fill != 'auto':
+            css.append('background-color:#' + fill)
+        vertical = value(cell, 'w:tcPr/w:vAlign', default='top')
+        css.append('vertical-align:' + {'center': 'middle'}.get(vertical, vertical))
+        span = value(cell, 'w:tcPr/w:gridSpan', default='1')
+        content = ''.join(paragraph_html(p) for p in cell.findall('w:p', NS))
+        cells.append(f'<td colspan="{span}" style="{";".join(css)}">{content}</td>')
+    return '<tr>' + ''.join(cells) + '</tr>'
+
+
+def table_html(table, pricing=False):
+    grid = [int(c.get(f'{{{W}}}w')) for c in table.findall('w:tblGrid/w:gridCol', NS)]
+    cols = ''.join(f'<col style="width:{width / sum(grid) * 100:.4f}%">' for width in grid)
+    rows = []
+    bordered = value(table, 'w:tblPr/w:tblBorders/w:top') == 'single'
+    for row in table:
+        if row.tag == f'{{{W}}}tr':
+            rows.append(row_html(row, table))
+        elif row.tag in ['QUOTE_ROWS', 'QUOTE_TAXES']:
+            rows.append('{{ROWS}}' if row.tag == 'QUOTE_ROWS' else '{{TAXES}}')
+    cls = 'quote-price-table' if pricing else 'quote-layout-table'
+    if pricing:
+        body = '<thead>' + rows[0] + '</thead><tbody>' + ''.join(rows[1:]) + '</tbody>'
+    else:
+        body = '<tbody>' + ''.join(rows) + '</tbody>'
+    return f'<table class="{cls}" data-bordered="{str(bordered).lower()}"><colgroup>{cols}</colgroup>{body}</table>'
+
+
+def document_css(root, styles):
+    page = root.find('.//w:sectPr', NS)
+    width = int(value(page, 'w:pgSz', 'w')) / 20
+    height = int(value(page, 'w:pgSz', 'h')) / 20
+    margins = [int(value(page, 'w:pgMar', side)) / 20 for side in ['top', 'right', 'bottom', 'left']]
+    margin_css = ' '.join(f'{margin:g}pt' for margin in margins)
+    defaults = ET.fromstring(styles).find('w:docDefaults/w:rPrDefault/w:rPr', NS)
+    font = value(defaults, 'w:rFonts', 'ascii', 'Times New Roman')
+    size = int(value(defaults, 'w:sz', default='26')) / 2
+    return (
+        f'@page{{size:{width:g}pt {height:g}pt;margin:{margin_css}}}'
+        '*{box-sizing:border-box}html{background:#e5e7eb}'
+        f'body{{margin:0;color:#000;font-family:"{font}",Times,serif;font-size:{size:g}pt;line-height:1.15}}'
+        f'.quote-paper{{width:{width:g}pt;min-height:{height:g}pt;margin:0 auto;background:#fff;padding:{margin_css}}}'
+        'p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;orphans:2;widows:2}'
+        'table{width:100%;border-collapse:collapse;table-layout:fixed}'
+        'td{overflow-wrap:anywhere}thead{display:table-header-group}'
+        '.quote-annex{break-before:page;padding-top:0}.quote-annex h2{font-size:14pt;text-align:center;margin:0 0 12pt}'
+        '.quote-annex p{margin:6pt 0}'
+        '@media print{html{background:white}.quote-paper{width:auto;min-height:0;margin:0;padding:0}'
+        'body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}'
+    )
+
+
+def prepare(source):
+    with ZipFile(source) as archive:
+        root = ET.fromstring(archive.read('word/document.xml'))
+        body = root.find('w:body', NS)
+        nodes = list(body)
+        # Remove the template's editorial guidance from customer-facing exports.
+        body.remove(nodes[0])
+        body.remove(nodes[1])
+        header = nodes[2].findall('w:tr', NS)
+        replace_placeholder(header[0].findall('w:tc', NS)[0].findall('w:p', NS)[1], '{{salesUnit}}')
+        number = header[1].findall('w:tc', NS)[0].find('w:p', NS)
+        replace_text(number, '          ', ' {{quoteNumber}}')
+        replace_text(number, '….', '{{unitCode}}')
+        date = header[1].findall('w:tc', NS)[1].find('w:p', NS)
+        replace_text(date, 'ngày    tháng    năm', 'ngày {{day}} tháng {{month}} năm {{year}}')
+        for index, replacement in {
+            4: '{{subject}}', 5: '{{customerName}}', 10: '{{subject}}',
+            14: '{{contactName}} – {{contactPhone}} – {{contactEmail}} – {{salesUnit}}',
+            17: '{{extraNotes}}', 18: '{{validDays}}', 19: '{{territory}}',
+        }.items():
+            replace_placeholder(nodes[index], replacement)
+        for index, key in [(6, 'customerAddress'), (7, 'installationSummary'), (8, 'taxCode')]:
+            append_text(nodes[index], '{{' + key + '}}')
+        for original, replacement in [('[ tên ]', '{{recipientName}}'), ('[ điện thoại ]', '{{recipientPhone}}'), ('[ email ]', '{{recipientEmail}}')]:
+            replace_text(nodes[9], original, replacement)
+        price_table = nodes[12]
+        price_rows = price_table.findall('w:tr', NS)
+        line_template = deepcopy(price_rows[1])
+        for cell, key in zip(line_template.findall('w:tc', NS), ['index', 'description', 'unit', 'quantity', 'unitPrice', 'amount', 'note']):
+            set_cell(cell, '{{' + key + '}}')
+        tax_template = deepcopy(price_rows[3])
+        tax_cells = tax_template.findall('w:tc', NS)
+        replace_text(tax_cells[1].find('w:p', NS), '…', '{{rate}}')
+        set_cell(tax_cells[5], '{{taxAmount}}')
+        set_cell(price_rows[4].findall('w:tc', NS)[1], '{{total}}')
+        for row in price_rows[1:4]:
+            price_table.remove(row)
+        # XML markers become complete rows, never user-supplied markup.
+        price_table.insert(3, ET.Element('QUOTE_ROWS'))
+        price_table.insert(4, ET.Element('QUOTE_TAXES'))
+        signatures = nodes[21].find('w:tr', NS).findall('w:tc', NS)
+        replace_placeholder(signatures[0].findall('w:p', NS)[2], '{{contactName}}')
+        replace_text(signatures[1].findall('w:p', NS)[0], '……', ' {{directorUnit}}')
+        replace_placeholder(signatures[1].findall('w:p', NS)[2], '{{directorName}}')
+        for section in root.findall('.//w:sectPr', NS):
+            for child in list(section):
+                if child.tag in [f'{{{W}}}headerReference', f'{{{W}}}footerReference']:
+                    section.remove(child)
+        for tree in [root, line_template, tax_template]:
+            # Remove Word editing-session metadata and its unused compatibility prefixes.
+            for element in tree.iter():
+                for attribute in list(element.attrib):
+                    if attribute.startswith('{') and not attribute.startswith(('{' + W + '}', '{http://www.w3.org/XML/1998/namespace}')):
+                        del element.attrib[attribute]
+            for color in tree.findall('.//w:color', NS):
+                color.set(f'{{{W}}}val', '000000')
+            for paragraph in tree.findall('.//w:p', NS):
+                for err in paragraph.findall('w:proofErr', NS):
+                    paragraph.remove(err)
+        extra_note_xml = ET.tostring(nodes[17], encoding='unicode')
+        note_index = list(body).index(nodes[17])
+        body.remove(nodes[17])
+        note_marker = ET.Element('QUOTE_EXTRA_NOTE')
+        body.insert(note_index, note_marker)
+        xml = ET.tostring(root, encoding='unicode').replace('<QUOTE_ROWS />', '{{ROWS}}').replace('<QUOTE_TAXES />', '{{TAXES}}')
+        xml = xml.replace('<QUOTE_EXTRA_NOTE />', '{{EXTRA_NOTE}}')
+        body.remove(note_marker)
+        body.insert(note_index, nodes[17])
+        xml = xml.replace('<w:sectPr', '{{ANNEX}}<w:sectPr', 1)
+        preview = []
+        for node in body:
+            if node.tag == f'{{{W}}}p':
+                preview.append('{{EXTRA_NOTE}}' if node is nodes[17] else paragraph_html(node))
+            elif node.tag == f'{{{W}}}tbl':
+                if node is price_table:
+                    markup = table_html(node, pricing=True)
+                    preview.append(markup)
+                else:
+                    preview.append(table_html(node))
+        content_types = '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'
+        rels = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'
+        document_rels = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'
+        styles = archive.read('word/styles.xml').decode('utf-8')
+        styles = re.sub(r'(<w:color\b[^>]*w:val=")[^"]+', r'\g<1>000000', styles)
+        data = {
+            'source': Path(source).name,
+            'css': document_css(root, styles),
+            'entries': {'[Content_Types].xml': content_types, '_rels/.rels': rels, 'word/document.xml': xml, 'word/styles.xml': styles, 'word/_rels/document.xml.rels': document_rels},
+            'lineXml': ET.tostring(line_template, encoding='unicode'),
+            'taxXml': ET.tostring(tax_template, encoding='unicode'),
+            'extraNoteXml': extra_note_xml,
+            'extraNoteHtml': paragraph_html(nodes[17]),
+            'html': ''.join(preview) + '{{ANNEX}}',
+            'lineHtml': row_html(line_template, price_table),
+            'taxHtml': row_html(tax_template, price_table),
+        }
+        destination = Path(__file__).resolve().parent.parent / 'quotation-template.js'
+        destination.write_text('/* Generated from the supplied QĐ 289 template. See scripts/prepare-quotation-template.py. */\n(function(root) { const template = ' + json.dumps(data, ensure_ascii=False) + '; if (typeof module === "object" && module.exports) module.exports = template; else root.KDOL_QUOTE_TEMPLATE = template; })(globalThis);\n', encoding='utf-8')
+        print(f'Prepared {destination.name}: {destination.stat().st_size} bytes')
+
+
+if __name__ == '__main__':
+    prepare(sys.argv[1])
