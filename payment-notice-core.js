@@ -57,9 +57,9 @@
         return errors;
     }
     function values(form) {
-        const [year, month, day] = form.date.split('-');
+        const { year, month, day } = shared.format.documentDate(form.date);
         const total = shared.totals(form)?.gross;
-        return { ...form, ...bankDetails, day, month, year, total: total === undefined ? '—' : shared.money(total),
+        return { ...form, ...bankDetails, documentNumber: shared.format.documentNumber(form.documentNumber), day, month, year, total: total === undefined ? '—' : shared.money(total),
             amountWords: form.customAmountWords ? form.amountWords : amountInWords(total), archiveOfficer: form.archiveOfficer.trim() || form.contactName };
     }
     function lineValues(line) {

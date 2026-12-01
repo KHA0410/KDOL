@@ -25,13 +25,15 @@
     <script defer src="cloud-data.js"></script>
     <script defer src="cloud-pricing.js"></script>
     <script defer src="leased-line-data.js"></script>
-    <script defer src="quotation-template.js?v=20261201-visible-grid"></script>
-    <script defer src="quotation-core.js?v=20261201-export-options"></script>
+    <script defer src="document-format-rules.js?v=20261201-1"></script>
+    <script defer src="document-format.js?v=20261201-1"></script>
+    <script defer src="quotation-template.js?v=20261201-contact-unit"></script>
+    <script defer src="quotation-core.js?v=20261201-archive-default"></script>
     <script defer src="payment-notice-template.js?v=20261130-mobile-text"></script>
-    <script defer src="payment-notice-core.js?v=20261130-mobile-text"></script>
+    <script defer src="payment-notice-core.js?v=20261201-common-format"></script>
     <script defer src="payment-proposal-template.js?v=20261130-1"></script>
-    <script defer src="payment-proposal-core.js?v=20261130-1"></script>
-    <script defer src="document-types.js?v=20261130-payment-proposal"></script>
+    <script defer src="payment-proposal-core.js?v=20261201-common-format"></script>
+    <script defer src="document-types.js?v=20261201-standard-quote"></script>
     <script defer src="quotation-catalog.js"></script>
     <script defer src="package-search.js?v=20261130-1"></script>
     <script defer src="quotation-page.js?v=20261201-export-options"></script>
@@ -99,11 +101,10 @@
                         <label class="kdol-quote-field" for="quote-taxCode">Mã số thuế *<input id="quote-taxCode" v-model="form.taxCode" required :aria-invalid="hasError('taxCode')" inputmode="numeric"></label>
                         <label class="kdol-quote-field" for="quote-recipientName">Người nhận báo giá *<input id="quote-recipientName" v-model="form.recipientName" required :aria-invalid="hasError('recipientName')" autocomplete="name"></label>
                         <label class="kdol-quote-field" for="quote-recipientPhone">Điện thoại người nhận *<input id="quote-recipientPhone" v-model="form.recipientPhone" type="tel" required :aria-invalid="hasError('recipientPhone')" autocomplete="tel"></label>
-                        <label class="kdol-quote-field" for="quote-recipientEmail">Email người nhận *<input id="quote-recipientEmail" v-model="form.recipientEmail" type="email" required :aria-invalid="hasError('recipientEmail')" autocomplete="email"></label>
+                        <label class="kdol-quote-field" for="quote-recipientEmail">Email người nhận (không bắt buộc)<input id="quote-recipientEmail" v-model="form.recipientEmail" type="email" :aria-invalid="hasError('recipientEmail')" autocomplete="email"></label>
                         <label class="kdol-quote-field kdol-quote-field--wide" for="quote-installationAddresses">Địa chỉ lắp đặt / sử dụng {{ needsInstallation ? '*' : '' }}<textarea id="quote-installationAddresses" v-model="form.installationAddresses" rows="3" :disabled="form.omitInstallationAddress" :required="needsInstallation" :aria-invalid="!form.omitInstallationAddress && hasError('installationAddresses')" placeholder="Mỗi địa chỉ một dòng; nhiều địa chỉ sẽ tự tạo phụ lục."></textarea></label>
                     </div>
                     <label class="kdol-quote-check"><input type="checkbox" v-model="form.omitInstallationAddress" data-preview-field="omitInstallationAddress">Không hiển thị dòng địa chỉ lắp đặt / sử dụng</label>
-                    <label class="kdol-quote-check"><input type="checkbox" v-model="form.framework" data-preview-field="framework" :disabled="form.omitInstallationAddress">Báo giá chính sách khung (chưa xác định địa chỉ lắp đặt)</label>
                 </fieldset>
                 <fieldset class="kdol-quote-section">
                     <legend>Nội dung và giá dịch vụ</legend>
@@ -134,10 +135,8 @@
                             <div class="kdol-quote-line-total">Thành tiền đã VAT<strong>{{ lineResult(line) ? money(lineResult(line).gross) + ' đ' : '—' }}</strong></div>
                             <label class="kdol-quote-field kdol-quote-field--wide">Ghi chú dòng<textarea v-model="line.note" data-preview-field="note" rows="2"></textarea></label>
                         </div>
-                        <label class="kdol-quote-check"><input type="checkbox" v-model="line.wired" data-preview-field="wired">Dịch vụ có dây, cần địa chỉ lắp đặt</label>
                     </article>
                     <button class="kdol-quote-button kdol-quote-button--secondary" type="button" @click="addManual">Thêm dòng tự nhập</button>
-                    <dl class="kdol-quote-totals" aria-live="polite"><div><dt>Trước thuế</dt><dd>{{ total ? money(total.net) + ' đ' : '—' }}</dd></div><div><dt>Thuế VAT</dt><dd>{{ total ? money(total.tax) + ' đ' : '—' }}</dd></div><div><dt>Tổng thanh toán</dt><dd>{{ total ? money(total.gross) + ' đ' : '—' }}</dd></div></dl>
                 </fieldset>
                 <fieldset class="kdol-quote-section">
                     <legend>Liên hệ, lưu văn bản và ký báo giá</legend>
@@ -145,14 +144,16 @@
                         <label class="kdol-quote-field kdol-quote-field--wide" for="quote-contactName">Đầu mối VNPT *<input id="quote-contactName" v-model="form.contactName" required :aria-invalid="hasError('contactName')"></label>
                         <label class="kdol-quote-field" for="quote-contactPhone">Điện thoại đầu mối *<input id="quote-contactPhone" v-model="form.contactPhone" type="tel" required :aria-invalid="hasError('contactPhone')"></label>
                         <label class="kdol-quote-field" for="quote-contactEmail">Email VNPT *<input id="quote-contactEmail" v-model="form.contactEmail" type="email" required :aria-invalid="hasError('contactEmail')"></label>
+                        <label class="kdol-quote-field kdol-quote-field--wide" for="quote-contactUnit">Đơn vị liên hệ<input id="quote-contactUnit" v-model="form.contactUnit" placeholder="TRUNG TÂM CHĂM SÓC KHÁCH HÀNG"></label>
                         <label class="kdol-quote-field" for="quote-territory">Địa bàn áp dụng *<select id="quote-territory" v-model="form.territory"><option>TP. Hồ Chí Minh</option><option>toàn quốc</option></select></label>
                         <label v-if="form.territory === 'toàn quốc'" class="kdol-quote-field kdol-quote-field--wide" for="quote-nationwideReference">Văn bản hướng dẫn áp dụng toàn quốc / đa điểm *<input id="quote-nationwideReference" v-model="form.nationwideReference" required :aria-invalid="hasError('nationwideReference')" placeholder="Số và ngày văn bản hướng dẫn"></label>
                         <label class="kdol-quote-field" for="quote-signingPrefix">Ủy quyền ký<input id="quote-signingPrefix" v-model="form.signingPrefix" placeholder="TUQ."></label>
                         <label class="kdol-quote-field" for="quote-directorUnit">Đơn vị sau chức danh GIÁM ĐỐC<input id="quote-directorUnit" v-model="form.directorUnit"></label>
                         <label class="kdol-quote-field" for="quote-signerTitle">Chức danh người ký *<input id="quote-signerTitle" v-model="form.signerTitle" required :aria-invalid="hasError('signerTitle')" placeholder="PHÓ GIÁM ĐỐC"></label>
                         <label class="kdol-quote-field" for="quote-directorName">Họ tên người ký *<input id="quote-directorName" v-model="form.directorName" required :aria-invalid="hasError('directorName')"></label>
-                        <label class="kdol-quote-field" for="quote-archiveUnit">Đơn vị Lưu *<input id="quote-archiveUnit" v-model="form.archiveUnit" required :aria-invalid="hasError('archiveUnit')" placeholder="VT, ĐVBH"></label>
+                        <label class="kdol-quote-field" for="quote-archiveUnit">Đơn vị Lưu *<input id="quote-archiveUnit" v-model="form.archiveUnit" required :aria-invalid="hasError('archiveUnit')" placeholder="TH, KDOL"></label>
                         <label class="kdol-quote-field" for="quote-archiveOfficer">Tên chuyên viên<input id="quote-archiveOfficer" v-model="form.archiveOfficer" placeholder="Mặc định dùng tên Đầu mối VNPT"></label>
+                        <label class="kdol-quote-field" for="quote-archiveCopies">Số bản lưu<input id="quote-archiveCopies" v-model.number="form.archiveCopies" type="number" min="1" step="1"></label>
                         <label class="kdol-quote-field kdol-quote-field--wide" for="quote-extraNotes">Các lưu ý khác<textarea id="quote-extraNotes" v-model="form.extraNotes" rows="4" placeholder="Điều kiện dịch vụ, thiết bị chưa bao gồm, thời gian triển khai…"></textarea></label>
                     </div>
                 </fieldset>

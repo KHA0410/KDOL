@@ -1,4 +1,4 @@
-"""Prepare the supplied DOCX as an editable browser template, retaining its layout.
+"""Keep the quotation's business content, normalized to the shared VNPT format.
 
 Usage: python scripts/prepare-quotation-template.py <path-to-original.docx>
 The original file is read only. No macros, add-ins or document instructions are executed.
@@ -11,6 +11,7 @@ import json
 import re
 import sys
 import xml.etree.ElementTree as ET
+import document_format as fmt
 
 W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 NS = {'w': W}
@@ -119,7 +120,7 @@ def value(node, path, attr='val', default=None):
     return child.get(f'{{{W}}}{attr}', default) if child is not None else default
 
 
-def paragraph_html(p):
+def paragraph_html(p, nowrap=False):
     p = deepcopy(p)
     style_id = value(p, 'w:pPr/w:pStyle', default=DEFAULT_STYLE)
     inherited = inherited_properties(style_id, 'pPr')
@@ -130,6 +131,8 @@ def paragraph_html(p):
         p.remove(direct)
     p.insert(0, effective)
     css = []
+    if nowrap:
+        css.append('white-space:nowrap')
     align = value(p, 'w:pPr/w:jc')
     if align:
         css.append('text-align:' + {'both': 'justify'}.get(align, align))
@@ -173,6 +176,8 @@ def paragraph_html(p):
         underline = value(run, 'w:rPr/w:u')
         if underline and underline != 'none':
             style.append('text-decoration:underline')
+        if run.find('w:rPr/w:caps', NS) is not None and value(run, 'w:rPr/w:caps', default='1') not in ['0', 'false', 'off']:
+            style.append('text-transform:uppercase')
         vertical = value(run, 'w:rPr/w:vertAlign')
         if vertical in ['superscript', 'subscript']:
             style.extend(['vertical-align:' + ('super' if vertical == 'superscript' else 'sub'), 'font-size:65%'])
@@ -223,7 +228,8 @@ def row_html(row, table):
         vertical = value(cell, 'w:tcPr/w:vAlign', default='top')
         css.append('vertical-align:' + {'center': 'middle'}.get(vertical, vertical))
         span = value(cell, 'w:tcPr/w:gridSpan', default='1')
-        content = ''.join(paragraph_html(p) for p in cell.findall('w:p', NS))
+        nowrap = cell.find('w:tcPr/w:noWrap', NS) is not None and value(cell, 'w:tcPr/w:noWrap', default='1') not in ['0', 'false', 'off']
+        content = ''.join(paragraph_html(p, nowrap=nowrap) if p.tag == f'{{{W}}}p' else '{{' + p.tag[6:] + '}}' if p.tag in ['QUOTE_ISSUER_RULE', 'QUOTE_MOTTO_RULE'] else '' for p in cell)
         cells.append(f'<td colspan="{span}" style="{";".join(css)}">{content}</td>')
     return '<tr>' + ''.join(cells) + '</tr>'
 
@@ -297,7 +303,6 @@ def prepare(source):
         sales_unit_cell = header[0].findall('w:tc', NS)[0]
         sales_unit = sales_unit_cell.findall('w:p', NS)[1]
         replace_placeholder(sales_unit, '{{salesUnit}}')
-        ET.SubElement(sales_unit.find('w:r/w:rPr', NS), 'QUOTE_SALES_UNIT_FIT')
         number = header[1].findall('w:tc', NS)[0].find('w:p', NS)
         replace_text(number, '          ', ' {{quoteNumber}}')
         replace_text(number, '….', '{{unitCode}}')
@@ -306,7 +311,7 @@ def prepare(source):
         replace_text(date, 'ngày    tháng    năm', 'ngày {{day}} tháng {{month}} năm {{year}}')
         for index, replacement in {
             4: '{{subject}}', 5: '{{customerName}}', 10: '{{subject}}',
-            14: '{{contactName}} – {{contactPhone}} – {{contactEmail}} – {{salesUnit}}',
+            14: '{{contactName}} – {{contactPhone}} – {{contactEmail}} – {{contactUnit}}',
             17: '{{extraNotes}}', 18: '{{validDays}}', 19: '{{territory}}',
         }.items():
             replace_placeholder(nodes[index], replacement)
@@ -314,6 +319,10 @@ def prepare(source):
             append_text(nodes[index], '{{' + key + '}}')
         for original, replacement in [('[ tên ]', '{{recipientName}}'), ('[ điện thoại ]', '{{recipientPhone}}'), ('[ email ]', '{{recipientEmail}}')]:
             replace_text(nodes[9], original, replacement)
+        for paragraph in root.findall('.//w:p', NS):
+            marker = re.search(r'\s*\(\s*\*\s*\)', text(paragraph))
+            if marker:
+                replace_text(paragraph, marker.group(), '')
         price_table = nodes[12]
         # Use explicit one-point black rules in native Word and printed PDF too.
         for border in price_table.findall('.//w:tblBorders/*', NS) + price_table.findall('.//w:tcBorders/*', NS):
@@ -348,6 +357,102 @@ def prepare(source):
         replace_text(signer_paragraphs[0], 'GIÁM ĐỐC', '{{signingPrefix}}GIÁM ĐỐC')
         replace_text(signer_paragraphs[0], '……', ' {{directorUnit}}')
         replace_placeholder(signer_paragraphs[2], '{{directorName}}')
+        # The source is a business form, not the authority for page typography.
+        # Keep its fields/clauses while applying the supplied format guide.
+        fmt.configure_page(root)
+        for paragraph in body.findall('w:p', NS):
+            fmt.apply_paragraph_role(paragraph, 'body')
+        for tree in [root, line_template, tax_template]:
+            for paragraph in tree.findall('.//w:tbl//w:p', NS) if tree is root else tree.findall('.//w:p', NS):
+                fmt.apply_paragraph_role(paragraph, 'tableCell')
+            for underline in tree.findall('.//w:rPr/w:u', NS):
+                underline.set(f'{{{W}}}val', 'none')
+        role_paragraphs = {
+            'parentOrganization': [sales_unit_cell.findall('w:p', NS)[0]],
+            'issuingOrganization': [sales_unit],
+            'nationalTitle': [header[0].findall('w:tc', NS)[1].findall('w:p', NS)[0]],
+            'nationalMotto': [header[0].findall('w:tc', NS)[1].findall('w:p', NS)[1]],
+            'documentReference': [number], 'placeAndDate': [date],
+            'documentTitle': [nodes[3]], 'documentSubject': [nodes[4]],
+            'recipient': [nodes[i] for i in range(5, 10)],
+            'sectionHeading': [nodes[13], nodes[15]],
+            'recipientsHeading': [signatures[0].findall('w:p', NS)[0]],
+            'recipientList': signatures[0].findall('w:p', NS)[1:],
+            'signingAuthority': [signer_paragraphs[0]], 'signerTitle': [signer_title],
+            'signerName': [signer_paragraphs[2]],
+        }
+        for role, paragraphs in role_paragraphs.items():
+            for paragraph in paragraphs:
+                fmt.apply_paragraph_role(paragraph, role)
+        set_text(role_paragraphs['parentOrganization'][0], 'VIỄN THÔNG TP. HỒ CHÍ MINH')
+        for paragraph in role_paragraphs['recipient'] + role_paragraphs['sectionHeading']:
+            fmt.child(fmt.properties(paragraph), 'spacing', after=120)
+        fmt.child(fmt.properties(nodes[13]), 'spacing', before=120)
+        # Match the source form's label width, with continuation lines aligned
+        # under the value instead of returning to the left margin.
+        colon_position = 3133
+        value_position = colon_position + 140
+        for paragraph in role_paragraphs['recipient']:
+            ppr = fmt.properties(paragraph)
+            indent = fmt.child(ppr, 'ind', left=value_position, right=0, hanging=value_position)
+            indent.attrib.pop(f'{{{W}}}firstLine', None)
+            tabs = fmt.child(ppr, 'tabs')
+            tabs.clear()
+            for position in [colon_position, value_position]:
+                ET.SubElement(tabs, f'{{{W}}}tab', {f'{{{W}}}val': 'left', f'{{{W}}}pos': str(position)})
+            for run in paragraph.findall('w:r', NS):
+                for part in list(run):
+                    if part.tag == f'{{{W}}}t' and part.text == ': ':
+                        part.text = ':'
+                        run.insert(list(run).index(part) + 1, ET.Element(f'{{{W}}}tab'))
+        fmt.child(fmt.properties(nodes[3]), 'spacing', before=240)
+        # A tiny terminal paragraph avoids a trailing blank page after the signature table.
+        terminal = nodes[22]
+        if terminal.tag == f'{{{W}}}p' and not text(terminal).strip():
+            fmt.child(fmt.properties(terminal), 'spacing', before=0, after=0, line=20, lineRule='exact')
+            fmt.run_properties(fmt.properties(terminal), {'sizePt': 1})
+        set_text(archive_line, '- Lưu: {{archiveUnit}}, {{archiveOfficer}} ({{archiveCopies}}b).')
+        signatures[1].remove(signer_paragraphs[1])
+        fmt.child(fmt.properties(signer_paragraphs[2]), 'spacing', before=fmt.twips(fmt.RULES['signature']['clearanceMm']), after=0, line=276, lineRule='auto')
+        fmt.child(fmt.child(nodes[21].find('w:tr', NS), 'trPr'), 'cantSplit', val=1)
+        # Bullet paragraphs keep hanging indents; prose retains the 10 mm first line.
+        for index in [14, 16, 17, 18, 19]:
+            fmt.child(fmt.properties(nodes[index]), 'ind', left=fmt.twips(10), hanging=360)
+            fmt.properties(nodes[index]).find('w:ind', NS).attrib.pop(f'{{{W}}}firstLine', None)
+        # Fit all three tables inside the new 165 mm writing area.
+        available = int(fmt.twips(fmt.RULES['page']['widthMm'] - fmt.RULES['marginsMm']['left'] - fmt.RULES['marginsMm']['right']))
+        for table in root.findall('.//w:tbl', NS):
+            grid = table.findall('w:tblGrid/w:gridCol', NS)
+            original_width = sum(int(col.get(f'{{{W}}}w')) for col in grid)
+            widths = [round(int(col.get(f'{{{W}}}w')) * available / original_width) for col in grid]
+            widths[-1] += available - sum(widths)
+            for col, width in zip(grid, widths): col.set(f'{{{W}}}w', str(width))
+            fmt.child(fmt.child(table, 'tblPr'), 'tblW', w=available, type='dxa')
+            for cell in table.findall('w:tr/w:tc', NS):
+                width = cell.find('w:tcPr/w:tcW', NS)
+                if width is not None: width.set(f'{{{W}}}w', str(round(int(width.get(f'{{{W}}}w')) * available / original_width)))
+        # Give four-digit references enough room at 13 pt without cell padding.
+        header_widths = [4032, available - 4032]
+        header_table = nodes[2]
+        for col, width in zip(header_table.findall('w:tblGrid/w:gridCol', NS), header_widths):
+            col.set(f'{{{W}}}w', str(width))
+        number_cell = header[1].findall('w:tc', NS)[0]
+        fmt.child(fmt.child(number_cell, 'tcPr'), 'noWrap', val=1)
+        for row in header:
+            for cell, width in zip(row.findall('w:tc', NS), header_widths):
+                properties = fmt.child(cell, 'tcPr')
+                fmt.child(properties, 'tcW', w=width, type='dxa')
+                margins = fmt.child(properties, 'tcMar')
+                for side in ['top', 'right', 'bottom', 'left']:
+                    fmt.child(margins, side, w=0, type='dxa')
+        # Detached price-row templates use the same scaled column widths.
+        for row in [line_template, tax_template]:
+            for cell, col in zip(row.findall('w:tc', NS), price_table.findall('w:tblGrid/w:gridCol', NS)):
+                fmt.child(fmt.child(cell, 'tcPr'), 'tcW', w=col.get(f'{{{W}}}w'), type='dxa')
+        # Runtime rules are measured against the actual editable text.
+        for paragraph, marker in [(sales_unit, 'ISSUER_RULE'), (role_paragraphs['nationalMotto'][0], 'MOTTO_RULE'), (nodes[4], 'SUBJECT_RULE')]:
+            parent = next(element for element in root.iter() if paragraph in list(element))
+            parent.insert(list(parent).index(paragraph) + 1, ET.Element('QUOTE_' + marker))
         for section in root.findall('.//w:sectPr', NS):
             for child in list(section):
                 if child.tag in [f'{{{W}}}headerReference', f'{{{W}}}footerReference']:
@@ -363,6 +468,7 @@ def prepare(source):
             for paragraph in tree.findall('.//w:p', NS):
                 for err in paragraph.findall('w:proofErr', NS):
                     paragraph.remove(err)
+        for tree in [root, line_template, tax_template]: fmt.order_properties(tree)
         extra_note_xml = ET.tostring(nodes[17], encoding='unicode')
         note_index = list(body).index(nodes[17])
         body.remove(nodes[17])
@@ -370,10 +476,11 @@ def prepare(source):
         body.insert(note_index, note_marker)
         xml = ET.tostring(root, encoding='unicode').replace('<QUOTE_ROWS />', '{{ROWS}}').replace('<QUOTE_TAXES />', '{{TAXES}}')
         xml = xml.replace('<QUOTE_EXTRA_NOTE />', '{{EXTRA_NOTE}}')
-        xml = xml.replace('<QUOTE_SALES_UNIT_FIT />', '{{SALES_UNIT_FIT}}')
+        xml = xml.replace('{{salesUnit}}', '{{HEADER_SALES_UNIT_XML}}', 1)
+        for marker in ['ISSUER_RULE', 'MOTTO_RULE', 'SUBJECT_RULE']:
+            xml = xml.replace('<QUOTE_' + marker + ' />', '{{' + marker + '}}')
         body.remove(note_marker)
         body.insert(note_index, nodes[17])
-        xml = xml.replace('<w:sectPr', '{{ANNEX}}<w:sectPr', 1)
         preview = []
         for node in body:
             if node.tag == f'{{{W}}}p':
@@ -383,17 +490,38 @@ def prepare(source):
                     markup = table_html(node, pricing=True)
                     preview.append(markup)
                 else:
-                    preview.append(table_html(node))
+                    markup = table_html(node)
+                    if node is nodes[21]: markup = markup.replace('quote-layout-table', 'quote-layout-table quote-signature', 1)
+                    preview.append(markup)
+            elif node.tag == 'QUOTE_SUBJECT_RULE':
+                preview.append('{{SUBJECT_RULE}}')
         content_types = '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'
         rels = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'
         document_rels = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'
         styles = archive.read('word/styles.xml').decode('utf-8')
         styles = re.sub(r'(<w:color\b[^>]*w:val=")[^"]+', r'\g<1>000000', styles)
+        styles = fmt.standard_styles(styles)
+        entries = {'[Content_Types].xml': content_types, '_rels/.rels': rels, 'word/styles.xml': styles, 'word/_rels/document.xml.rels': document_rels}
+        fmt.header_parts(entries, root)
+        section_xml = fmt.serialize(root.find('w:body/w:sectPr', NS))
+        # The section is supplied by the model so an attached annex can restart numbering.
+        xml = re.sub(r'<w:sectPr\b[\s\S]*?</w:sectPr>', '{{ANNEX}}{{SECTION}}', xml)
+        entries['word/document.xml'] = xml
+        # header_parts adds the standard page-number references after XML tokenization.
+        header_width = int(value(sales_unit_cell, 'w:tcPr/w:tcW', 'w'))
+        rule_layout = {'issuerWidthTwips': header_width, 'mottoWidthTwips': int(value(header[0].findall('w:tc', NS)[1], 'w:tcPr/w:tcW', 'w')), 'bodyWidthTwips': available}
+        css = fmt.html_css() + document_css(root, styles)
+        css += '.quote-signature{break-inside:avoid}.quote-rule{break-before:avoid;break-after:avoid}.quote-annex{page:quotation-annex}.quote-annex-reference{text-align:center!important;font-style:italic;text-indent:0!important}'
+        # A page-scoped counter increments only on annex pages, independently of page.
+        # https://www.w3.org/TR/css-page-3/#page-based-counters
+        css += '@page quotation-annex{counter-increment:annex-page;@top-center{content:counter(annex-page)}}'
         data = {
             'source': Path(source).name,
-            'salesUnitLayout': {'widthTwips': int(value(sales_unit_cell, 'w:tcPr/w:tcW', 'w')) - 20, 'fontPoints': 13},
-            'css': document_css(root, styles),
-            'entries': {'[Content_Types].xml': content_types, '_rels/.rels': rels, 'word/document.xml': xml, 'word/styles.xml': styles, 'word/_rels/document.xml.rels': document_rels},
+            'formatStandard': fmt.RULES['id'], 'formatProfile': fmt.RULES,
+            'salesUnitLayout': {'widthTwips': header_width, 'fontPoints': 12},
+            'ruleLayout': rule_layout, 'sectionXml': section_xml,
+            'css': css,
+            'entries': entries,
             'lineXml': ET.tostring(line_template, encoding='unicode'),
             'taxXml': ET.tostring(tax_template, encoding='unicode'),
             'extraNoteXml': extra_note_xml,

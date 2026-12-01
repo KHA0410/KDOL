@@ -13,6 +13,16 @@ function validProposal() {
         salesResponsible: 'Trần Thị Bình / 0912345678', archiveOfficer: 'Trần Thị Bình', eofficeNumber: 'EO-128', signerName: 'Lê Văn Cường' };
 }
 
+test('proposal preview and Word share the common date and document number rules', () => {
+    const form = { ...validProposal(), documentNumber: '7', date: '2026-03-05' };
+    for (const output of [proposal.preview(form, template), proposal.documentEntries(form, template)['word/document.xml']]) {
+        const plain = output.replace(/<[^>]*>/g, '');
+        assert.match(plain, /07\/CSKH-CH01/);
+        assert.match(plain, /ngày 05 tháng 3 năm 2026/);
+    }
+    assert.equal(form.documentNumber, '7');
+});
+
 test('proposal requires its own customer, deferral and signature fields without requiring quotation line items', () => {
     const form = validProposal();
     assert.deepEqual(proposal.validate(form), []);

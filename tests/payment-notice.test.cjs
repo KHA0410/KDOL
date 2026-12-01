@@ -13,6 +13,16 @@ function validNotice() {
         lines: [{ ...form.lines[0], description: 'Home 1 – 3 tháng', unitPrice: 645000 }] };
 }
 
+test('notice preview and Word share the common date and document number rules', () => {
+    const form = { ...validNotice(), documentNumber: '7', date: '2026-03-05' };
+    for (const output of [notice.preview(form, template), notice.documentEntries(form, template)['word/document.xml']]) {
+        const plain = output.replace(/<[^>]*>/g, '');
+        assert.match(plain, /07\s*\/TB/);
+        assert.match(plain, /ngày 05 tháng 3 năm 2026/);
+    }
+    assert.equal(form.documentNumber, '7');
+});
+
 test('payment model retains source banking and signature defaults and requires only payment fields', () => {
     const form = validNotice();
     assert.equal(notice.bankDetails.bankAccount, '1058561111');

@@ -17,6 +17,34 @@ function validQuote() {
         lines: [{ ...core.blankLine(), description: 'FiberEco – 12 tháng', wired: true, unitPrice: 200000, quantity: 12 }] };
 }
 
+test('shared reference and date rules reach the quotation header and annex in preview and Word', () => {
+    const form = { ...validQuote(), quoteNumber: '7', date: '2026-03-05' };
+    for (const output of [core.preview(form, template), core.documentEntries(form, template)['word/document.xml']]) {
+        const plain = output.replace(/<[^>]*>/g, '');
+        assert.equal((plain.match(/07\/BG-VNPT\.TPHCM-KD/g) || []).length, 2);
+        assert.match(plain, /ngày 05 tháng 3 năm 2026/);
+    }
+    assert.equal(form.quoteNumber, '7');
+});
+
+test('quotation native parts meet the guide for margins, typography, signing space and independent annex numbering', () => {
+    const result = spawnSync('python', ['scripts/verify-quotation-formatting.py'], { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).passed, true);
+});
+
+test('archive copies are editable and invalid counts cannot be exported', () => {
+    const form = { ...validQuote(), archiveCopies: 3 };
+    for (const output of [core.preview(form, template), core.documentEntries(form, template)['word/document.xml']]) {
+        assert.ok(output.replace(/<[^>]*>/g, '').includes('Trần Thị Bình (3b).'));
+    }
+    for (const archiveCopies of ['', 0, -1, 1.5, Infinity]) {
+        const changed = { ...form, archiveCopies };
+        assert.ok(core.validate(changed).some(error => error.field === 'archiveCopies'));
+        assert.throws(() => core.documentEntries(changed, template));
+    }
+});
+
 test('VAT totals retain included prices without taxing them twice, and group mixed rates', () => {
     const quote = validQuote();
     quote.lines = [
@@ -72,15 +100,15 @@ test('quotation defaults to CSKH and its editable document code follows the head
     assert.ok(core.preview(form, template).includes('>BG</span>'));
 });
 
-test('long sales-unit names fit the original header width while short names keep their native run properties', () => {
+test('long sales-unit names wrap after TRUNG TÂM without compressing the text', () => {
     const form = validQuote();
     form.salesUnit = 'TRUNG TÂM CHĂM SÓC KHÁCH HÀNG';
     const html = core.preview(form, template);
     const xml = core.documentEntries(form, template)['word/document.xml'];
-    assert.match(xml, /<w:fitText w:val="3980"\/>/);
-    assert.ok(html.includes('white-space:nowrap'));
-    assert.ok(html.includes('width:199.000pt'));
-    assert.match(html, /transform:scaleX\(0\.\d+\)/);
+    assert.ok(xml.includes('TRUNG TÂM</w:t><w:br/><w:t xml:space="preserve">CHĂM SÓC KHÁCH HÀNG'));
+    assert.ok(html.includes('TRUNG TÂM<br>CHĂM SÓC KHÁCH HÀNG'));
+    assert.equal(xml.includes('<w:fitText'), false);
+    assert.equal(html.includes('transform:scaleX'), false);
     assert.ok(xml.includes(form.salesUnit));
     form.salesUnit = 'CSKH';
     assert.equal(core.documentEntries(form, template)['word/document.xml'].includes('<w:fitText'), false);
@@ -89,15 +117,15 @@ test('long sales-unit names fit the original header width while short names keep
 test('archive unit and officer can be edited separately from the sales contact in preview and Word', () => {
     const form = validQuote();
     const outputs = () => [core.preview(form, template), core.documentEntries(form, template)['word/document.xml']];
-    for (const output of outputs()) assert.ok(output.replace(/<[^>]*>/g, '').includes('Lưu: VT, ĐVBH, Trần Thị Bình.'));
+    for (const output of outputs()) assert.ok(output.replace(/<[^>]*>/g, '').includes('Lưu: TH, KDOL, Trần Thị Bình (1b).'));
     form.archiveUnit = 'CSKH & KD';
     form.archiveOfficer = 'Lê Hoàng Phúc';
     for (const output of outputs()) {
         const text = output.replace(/<[^>]*>/g, '');
-        assert.ok(text.includes('Lưu: CSKH &amp; KD, Lê Hoàng Phúc.'));
+        assert.ok(text.includes('Lưu: CSKH &amp; KD, Lê Hoàng Phúc (1b).'));
         assert.equal(text.includes('Lưu: VT,'), false);
         assert.ok(text.includes('Trần Thị Bình – 0912345678'));
-        assert.equal(text.includes('Lưu: VT, ĐVBH'), false);
+        assert.equal(text.includes('Lưu: TH, KDOL'), false);
     }
     assert.ok(core.validate({ ...form, archiveUnit: ' ' }).some(error => error.field === 'archiveUnit'));
 });
@@ -109,7 +137,7 @@ test('quotation signature uses editable delegation and signer title on separate 
         const text = output.replace(/<[^>]*>/g, '');
         assert.ok(text.includes('TUQ. GIÁM ĐỐC TT CSKH'));
         assert.ok(text.indexOf('PHÓ GIÁM ĐỐC') > text.indexOf('TUQ. GIÁM ĐỐC'));
-        assert.ok(text.indexOf('PHÓ GIÁM ĐỐC') < text.indexOf('Ký số, đóng dấu đơn vị bán hàng'));
+        assert.ok(text.indexOf('PHÓ GIÁM ĐỐC') < text.indexOf(form.directorName));
         assert.ok(text.includes(form.directorName));
     }
     form.signingPrefix = 'KT.';
@@ -172,7 +200,7 @@ test('HTML and DOCX keep mandatory clauses, escape customer content and attach m
     const xml = core.documentEntries(quote, template)['word/document.xml'];
     for (const output of [html, xml]) {
         assert.ok(output.replace(/<[^>]*>/g, '').includes('Báo giá có giá trị pháp lý là báo giá được xác thực bởi chữ ký và đóng dấu bởi đơn vị có chức năng bán hàng của VNPT. Quý khách hàng vui lòng không chấp nhận các báo giá không được xác thực.'));
-        assert.ok(output.includes('PHỤ LỤC ĐỊA CHỈ LẮP ĐẶT / SỬ DỤNG'));
+        assert.ok(output.includes('ĐỊA CHỈ LẮP ĐẶT / SỬ DỤNG'));
         assert.ok(output.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
         assert.ok(output.includes('{{total}} __KDOL_ROWS__'));
         assert.ok(output.includes('Dòng thứ hai {{customerName}}'));
@@ -180,7 +208,7 @@ test('HTML and DOCX keep mandatory clauses, escape customer content and attach m
     }
     assert.equal(xml.includes('FF0000'), false);
     assert.ok(xml.includes('<w:br/>'));
-    assert.ok(xml.includes('w:left="1418"'));
+    assert.ok(xml.includes('w:left="1701"'));
     assert.ok(xml.includes('w:right="850"'));
     assert.ok(xml.includes('w:top="1134"'));
     assert.ok(xml.includes('<w:tblHeader'));
@@ -194,7 +222,7 @@ test('installation opt-out removes the whole row and annex from preview/PDF and 
     for (const output of [core.preview(quote, template), core.documentEntries(quote, template)['word/document.xml']]) {
         const text = output.replace(/<[^>]*>/g, '');
         assert.equal(text.includes('Địa chỉ lắp đặt / sử dụng'), false);
-        assert.equal(text.includes('PHỤ LỤC ĐỊA CHỈ'), false);
+        assert.equal(text.includes('ĐỊA CHỈ LẮP ĐẶT / SỬ DỤNG'), false);
         assert.equal(text.includes('Địa chỉ thứ nhất'), false);
         assert.ok(text.includes(quote.customerName));
         assert.ok(text.includes(quote.taxCode));
@@ -208,7 +236,7 @@ test('installation opt-out removes the whole row and annex from preview/PDF and 
     quote.installationAddresses = addresses;
     for (const output of [core.preview(quote, template), core.documentEntries(quote, template)['word/document.xml']]) {
         assert.ok(output.replace(/<[^>]*>/g, '').includes('Địa chỉ lắp đặt / sử dụng'));
-        assert.ok(output.includes('PHỤ LỤC ĐỊA CHỈ'));
+        assert.ok(output.includes('ĐỊA CHỈ LẮP ĐẶT / SỬ DỤNG'));
     }
 });
 
@@ -220,7 +248,7 @@ test('native DOCX ZIP has correct CRC and parseable XML, expanded price rows and
     const script = `import io,sys,zipfile,xml.etree.ElementTree as E
 z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))
 assert z.testzip() is None
-assert len(z.namelist())==5
+assert len(z.namelist())==7
 for name in z.namelist(): E.fromstring(z.read(name))
 n={'w':'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
 r=E.fromstring(z.read('word/document.xml'))

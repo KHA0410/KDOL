@@ -28,8 +28,8 @@
     }
     function displayDate(value) { return validDate(value) ? value.split('-').reverse().join('/') : ''; }
     function values(form) {
-        const [year = '', month = '', day = ''] = String(form.date).split('-');
-        return { ...form, day, month, year, amount: String(form.amount).trim() !== '' && Number.isSafeInteger(Number(form.amount)) ? shared.money(Number(form.amount)) : '',
+        const { year, month, day } = shared.format.documentDate(form.date);
+        return { ...form, documentNumber: shared.format.documentNumber(form.documentNumber), day, month, year, amount: String(form.amount).trim() !== '' && Number.isSafeInteger(Number(form.amount)) ? shared.money(Number(form.amount)) : '',
             installationDate: displayDate(form.installationDate), paymentDate: displayDate(form.paymentDate), archiveUnit: form.archiveUnit.trim() || form.salesUnit };
     }
     function preview(form, template) {

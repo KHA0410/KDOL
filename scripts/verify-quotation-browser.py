@@ -90,7 +90,7 @@ def verify_line_reordering(page, touch=False):
         })))''')
     before = values()
     assert len(before) == 2
-    total = page.locator('.kdol-quote-totals').inner_text()
+    total = page.frames[1].locator('[data-quote-field="total"]').first.inner_text()
     assert rows.first.locator('[data-line-move="up"]').is_disabled()
     assert rows.last.locator('[data-line-move="down"]').is_disabled()
     page.locator('#quote-line-1 [data-preview-field="unitPrice"]').focus()
@@ -103,7 +103,7 @@ def verify_line_reordering(page, touch=False):
         const row = doc?.querySelector('[data-quote-row="0"]');
         return row?.textContent.includes(description) && !!row.querySelector('.quote-preview-active');
     }''', arg=moved_description)
-    assert page.locator('.kdol-quote-totals').inner_text() == total
+    assert page.frames[1].locator('[data-quote-field="total"]').first.inner_text() == total
     page.wait_for_function("document.activeElement?.id === 'quote-line-0'")
     down = page.locator('#quote-line-0 [data-line-move="down"]')
     down.tap() if touch else down.click()
@@ -116,7 +116,7 @@ def verify_line_reordering(page, touch=False):
         up.focus()
         up.press('Enter')
     assert values() == before[::-1]
-    assert page.locator('.kdol-quote-totals').inner_text() == total
+    assert page.frames[1].locator('[data-quote-field="total"]').first.inner_text() == total
     return [next(field['value'] for field in row if field['field'] == 'description') for row in before]
 
 
@@ -485,7 +485,7 @@ def verify():
             assert page.get_by_role('alert').inner_text().find('Vui lòng nhập') >= 0
             assert page.locator('#quote-unitCode').input_value() == 'CSKH'
             assert page.locator('#quote-documentCode').input_value() == 'BG'
-            assert page.locator('#quote-archiveUnit').input_value() == 'VT, ĐVBH'
+            assert page.locator('#quote-archiveUnit').input_value() == 'TH, KDOL'
             assert page.locator('#quote-signingPrefix').input_value() == 'TUQ.'
             assert page.locator('#quote-signerTitle').input_value() == 'PHÓ GIÁM ĐỐC'
             fields = {
@@ -514,40 +514,47 @@ def verify():
             second.get_by_label('Đơn giá nhập (đ)', exact=False).fill('108000')
             second.get_by_role('combobox', name='Cơ sở giá', exact=True).select_option('included')
             second.get_by_role('combobox', name='VAT', exact=True).select_option('8')
-            page.wait_for_function("document.querySelector('.kdol-quote-totals').textContent.includes('328.000')")
+            page.wait_for_function('''() => document.querySelector('iframe').contentDocument?.querySelector('.quote-price-table [data-quote-field="total"]')?.textContent.includes('328.000')''')
             frame = page.frames[1]
-            frame.get_by_role('heading', name='PHỤ LỤC ĐỊA CHỈ LẮP ĐẶT / SỬ DỤNG').wait_for()
+            frame.get_by_role('heading', name='ĐỊA CHỈ LẮP ĐẶT / SỬ DỤNG').wait_for()
             assert frame.locator('body').inner_text().find('HƯỚNG DẪN SỬ DỤNG MẪU') < 0
-            # Tabs, placeholder typography and table cells must follow the supplied Word template.
+            # Keep aligned fields, using the shared format instead of source italics/underlines.
             formatting = frame.evaluate('''() => {
                 const labels = ['Kính gửi', 'Địa chỉ giao dịch', 'Địa chỉ lắp đặt / sử dụng', 'Mã số thuế', 'Người nhận báo giá'];
                 const paragraphs = [...document.querySelectorAll('p')];
                 const rows = labels.map(label => paragraphs.find(p => p.textContent.includes(label)));
                 const colons = rows.map(p => {
-                    const node = [...p.querySelectorAll('span')].find(span => span.textContent === ': ');
+                    const node = [...p.querySelectorAll('span')].find(span => span.textContent.trim() === ':');
                     return node.getBoundingClientRect().x;
                 });
                 const company = [...rows[0].querySelectorAll('span')].find(span => span.textContent === 'Công ty Ánh Dương');
                 const subject = paragraphs.find(p => p.textContent.startsWith('Về việc cung cấp'));
                 const subjectSpan = [...subject.querySelectorAll('span')].find(span => span.textContent === 'Internet doanh nghiệp');
-                const stars = rows.map(p => [...p.querySelectorAll('span')].find(span => span.textContent === ' (*)'));
                 const sales = [...document.querySelectorAll('span')].find(span => span.textContent === 'TRUNG TÂM CHĂM SÓC KHÁCH HÀNG');
                 return { colons, companyItalic: getComputedStyle(company).fontStyle,
                     subjectItalic: getComputedStyle(subjectSpan).fontStyle, subjectWeight: getComputedStyle(subjectSpan).fontWeight,
-                    superscript: stars.every(span => getComputedStyle(span).verticalAlign === 'super'),
+                    requiredMarkers: rows.some(p => p.textContent.includes('(*)')),
                     salesUnderline: getComputedStyle(sales).textDecorationLine,
                     headerFill: getComputedStyle(document.querySelector('.quote-price-table thead td')).backgroundColor,
                     bodyFont: getComputedStyle(document.body).fontFamily };
             }''')
             assert max(formatting['colons']) - min(formatting['colons']) < 0.5, formatting
-            assert formatting['companyItalic'] == formatting['subjectItalic'] == 'italic', formatting
+            assert formatting['companyItalic'] == formatting['subjectItalic'] == 'normal', formatting
             assert formatting['subjectWeight'] == '700', formatting
-            assert formatting['superscript'] and 'underline' in formatting['salesUnderline'], formatting
+            assert not formatting['requiredMarkers'] and formatting['salesUnderline'] == 'none', formatting
             assert formatting['headerFill'] == 'rgb(242, 242, 242)', formatting
             assert 'Times New Roman' in formatting['bodyFont'], formatting
             assert frame.locator('[data-quote-field="archiveUnit"]').inner_text() == 'CSKH-LƯU'
             assert frame.locator('[data-quote-field="archiveOfficer"]').inner_text() == 'Lê Hoàng Phúc'
-            assert frame.locator('[data-quote-field="archiveOfficer"]').evaluate('(field) => getComputedStyle(field).fontStyle') == 'italic'
+            assert frame.locator('[data-quote-field="archiveOfficer"]').evaluate('(field) => getComputedStyle(field).fontStyle') == 'normal'
+            assert frame.locator('[data-quote-field="directorName"]').evaluate('(field) => getComputedStyle(field).fontStyle') == 'normal'
+            assert frame.locator('.quote-rule').count() == 3
+            signature_gap = frame.evaluate('''() => {
+                const name = document.querySelector('[data-quote-field="directorName"]').closest('p').getBoundingClientRect();
+                const title = document.querySelector('[data-quote-field="signerTitle"]').closest('p').getBoundingClientRect();
+                return (name.top - title.bottom) * 25.4 / 96;
+            }''')
+            assert 44.9 <= signature_gap <= 50, signature_gap
             assert frame.locator('[data-quote-field="signingPrefix"]').inner_text().strip() == 'TUQ.'
             assert frame.locator('[data-quote-field="signerTitle"]').inner_text() == 'PHÓ GIÁM ĐỐC'
             assert frame.locator('[data-quote-field="signerTitle"]').evaluate('(field) => getComputedStyle(field).fontWeight') == '700'
@@ -635,7 +642,7 @@ def verify():
                 text = ''.join(root.itertext())
                 assert '328.000' in text and 'Công ty Ánh Dương' in text
                 assert 'Phí khởi tạo & hỗ trợ <khách hàng>' in text
-                assert 'Lưu: CSKH-LƯU, Lê Hoàng Phúc.' in text
+                assert 'Lưu: CSKH-LƯU, Lê Hoàng Phúc (1b).' in text
                 assert 'TUQ. GIÁM ĐỐC TT CSKH' in text and 'PHÓ GIÁM ĐỐC' in text
                 assert text.index(quote_order[1]) < text.index(quote_order[0])
                 ns = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
@@ -643,7 +650,7 @@ def verify():
                 assert [''.join(row.find('w:tc', ns).itertext()) for row in price_rows] == ['1', '2']
                 assert text.count('123/BC-VNPT.TPHCM-KD') == 2
                 assert 'TRUNG TÂM CHĂM SÓC KHÁCH HÀNG' in text
-                assert root.find('.//{http://schemas.openxmlformats.org/wordprocessingml/2006/main}fitText') is not None
+                assert root.find('.//{http://schemas.openxmlformats.org/wordprocessingml/2006/main}fitText') is None
                 assert b'{{' not in xml
                 for part in archive.namelist():
                     ET.fromstring(archive.read(part))
