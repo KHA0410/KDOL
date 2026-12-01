@@ -30,6 +30,31 @@ test('VAT totals retain included prices without taxing them twice, and group mix
     assert.equal(core.calculateLine({ ...quote.lines[0], quantity: 1e20 }), null);
 });
 
+test('export filenames retain Vietnamese names, avoid duplicate extensions and reject unusable file names', () => {
+    assert.equal(core.safeFilename(' Báo giá khách hàng.docx ', 'default'), 'Báo giá khách hàng');
+    assert.equal(core.safeFilename('Báo giá.pdf.docx', 'default'), 'Báo giá');
+    assert.equal(core.safeFilename('KH/12:2026?', 'default'), 'KH_12_2026_');
+    assert.equal(core.safeFilename('... ', 'default.pdf'), 'default');
+    assert.equal(core.safeFilename('', 'default'), 'default');
+    assert.equal(core.safeFilename('CON', 'default'), '_CON');
+    assert.equal(core.safeFilename('a'.repeat(200), 'default').length, 150);
+});
+
+test('pricing grids have explicit one-point black rules in Word and printable HTML', () => {
+    const form = validQuote();
+    const xml = core.documentEntries(form, template)['word/document.xml'];
+    const table = [...xml.matchAll(/<w:tbl\b[^>]*>[\s\S]*?<\/w:tbl>/g)][1][0];
+    const borders = [...table.matchAll(/<w:(?:top|left|bottom|right|insideH|insideV)\b[^>]*w:val="single"[^>]*\/>/g)];
+    assert.ok(borders.length > 30);
+    for (const [border] of borders) {
+        assert.ok(border.includes('w:sz="8"'));
+        assert.ok(border.includes('w:color="000000"'));
+    }
+    const html = core.preview(form, template);
+    assert.ok(html.includes('border-top:1pt solid #000'));
+    assert.ok(html.includes('border-width:max(1pt,calc(1px / var(--kdol-preview-zoom,1)))'));
+});
+
 test('quotation defaults to CSKH and its editable document code follows the header and annex', () => {
     assert.equal(core.defaults().unitCode, 'CSKH');
     assert.equal(core.defaults().documentCode, 'BG');

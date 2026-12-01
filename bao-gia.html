@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Soạn văn bản | KDOL</title>
     <link rel="icon" href="assets/kdol-icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="styles.css?v=20261130-line-order">
+    <link rel="stylesheet" href="styles.css?v=20261201-export-options">
     <script defer src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script defer src="data-source.js"></script>
     <script defer src="quotation-plans.js"></script>
@@ -25,8 +25,8 @@
     <script defer src="cloud-data.js"></script>
     <script defer src="cloud-pricing.js"></script>
     <script defer src="leased-line-data.js"></script>
-    <script defer src="quotation-template.js?v=20261130-signature-fields"></script>
-    <script defer src="quotation-core.js?v=20261130-signature-fields"></script>
+    <script defer src="quotation-template.js?v=20261201-visible-grid"></script>
+    <script defer src="quotation-core.js?v=20261201-export-options"></script>
     <script defer src="payment-notice-template.js?v=20261130-mobile-text"></script>
     <script defer src="payment-notice-core.js?v=20261130-mobile-text"></script>
     <script defer src="payment-proposal-template.js?v=20261130-1"></script>
@@ -34,7 +34,7 @@
     <script defer src="document-types.js?v=20261130-payment-proposal"></script>
     <script defer src="quotation-catalog.js"></script>
     <script defer src="package-search.js?v=20261130-1"></script>
-    <script defer src="quotation-page.js?v=20261130-line-order"></script>
+    <script defer src="quotation-page.js?v=20261201-export-options"></script>
 </head>
 <body class="kdol-quote-body">
     <div id="quotation-app" v-cloak>
@@ -46,12 +46,19 @@
                     <select id="document-type" v-model="documentType"><option v-for="type in documentTypes" :key="type.id" :value="type.id">{{ type.name }}</option></select>
                 </label>
                 <div ref="exportMenu" class="kdol-quote-export-actions" @keydown="handleExportMenuKeys">
-                    <button ref="exportTrigger" id="document-export-trigger" type="button" class="kdol-export-trigger" @click="toggleExportMenu" :aria-expanded="showExportMenu" aria-haspopup="menu" aria-controls="document-export-menu" aria-label="Xuất văn bản" title="Xuất văn bản">
+                    <button ref="exportTrigger" id="document-export-trigger" type="button" class="kdol-export-trigger" @click="toggleExportMenu" :aria-expanded="showExportMenu" aria-haspopup="dialog" aria-controls="document-export-dialog" aria-label="Xuất văn bản" title="Xuất văn bản">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                     </button>
-                    <div v-if="showExportMenu" id="document-export-menu" class="kdol-export-menu" role="menu" aria-labelledby="document-export-trigger">
-                        <p class="kdol-export-menu-title" role="presentation">Xuất văn bản</p>
+                    <div v-if="showExportMenu" ref="exportPopover" id="document-export-dialog" class="kdol-export-menu" role="dialog" aria-labelledby="document-export-title">
+                        <p id="document-export-title" class="kdol-export-menu-title">Xuất văn bản</p>
+                        <div class="kdol-export-filename">
+                            <label for="document-export-filename">Tên file xuất</label>
+                            <input id="document-export-filename" v-model="exportFilename" type="text" maxlength="150" autocomplete="off" :placeholder="suggestedFilename" aria-describedby="document-export-filename-hint">
+                            <button type="button" class="kdol-export-filename-reset" @click="resetExportFilename">Dùng tên mặc định</button>
+                            <p id="document-export-filename-hint">Đuôi .docx hoặc .pdf được thêm theo định dạng xuất.</p>
+                        </div>
+                        <div id="document-export-menu" role="menu" aria-label="Định dạng xuất">
                         <button type="button" role="menuitem" tabindex="-1" class="kdol-export-item" aria-label="Xuất Word" @click="exportWord">
                             <span class="kdol-export-item-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"/></svg></span>
                             <span><strong>Word</strong><small>Tệp .docx, có thể chỉnh sửa</small></span>
@@ -60,6 +67,7 @@
                             <span class="kdol-export-item-icon kdol-export-item-icon--pdf" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7zM17 11h.01"/></svg></span>
                             <span><strong>PDF / In</strong><small>Lưu PDF hoặc in văn bản</small></span>
                         </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -107,7 +115,6 @@
                         </div>
                         <div class="kdol-quote-row-actions"><button class="kdol-quote-button" type="button" @click="addPackage" :disabled="!selectedPackage">Thêm gói đã chọn</button><button class="kdol-quote-button kdol-quote-button--secondary" type="button" @click="addManual">Tự nhập nội dung</button></div>
                         <p class="kdol-quote-hint" role="status">{{ catalogStatus }} · {{ matchingPackages.length }} lựa chọn.</p>
-                        <p class="kdol-quote-hint">Giá danh mục là giá gốc. Kiểm tra kỳ hạn, VAT và thêm các phí khởi tạo, thiết bị hoặc chiết khấu theo báo giá thực tế.</p>
                     </div>
                     <article v-for="(line, index) in form.lines" :key="line.key" class="kdol-quote-line" :id="'quote-line-' + index" :data-preview-row="index" tabindex="-1" :aria-label="'Dòng ' + (index + 1)">
                         <div class="kdol-quote-line-heading"><strong>Dòng {{ index + 1 }}</strong>
@@ -260,7 +267,6 @@
                         <label class="kdol-quote-field kdol-quote-field--wide" for="quote-customerPaymentContact">Khách hàng thanh toán (tên / SĐT) *<textarea id="quote-customerPaymentContact" v-model="proposalForm.customerPaymentContact" rows="2" required :aria-invalid="hasError('customerPaymentContact')"></textarea></label>
                         <label class="kdol-quote-field kdol-quote-field--wide" for="quote-salesResponsible">NVBH chịu trách nhiệm thanh toán *<textarea id="quote-salesResponsible" v-model="proposalForm.salesResponsible" rows="2" required :aria-invalid="hasError('salesResponsible')" placeholder="Tên nhân viên và thông tin liên hệ"></textarea></label>
                     </div>
-                    <p class="kdol-quote-hint">Khi điền từ danh mục, số tiền được tính đã gồm VAT. Có thể sửa số tiền theo giao dịch thực tế.</p>
                 </fieldset>
                 <fieldset class="kdol-quote-section"><legend>Lưu văn bản và người ký</legend>
                     <div class="kdol-quote-fields">

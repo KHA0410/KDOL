@@ -97,6 +97,13 @@ def verify(source_path):
             paragraph(a, b, f'body paragraph {index}', counters, extra_runs=index in [6, 7, 8])
         elif a.tag == f'{{{W}}}tbl':
             if index == 12:
+                # The user requested visible pricing rules on mobile and exports:
+                # one-point black borders are the only intended table change.
+                a = deepcopy(a)
+                for border in a.findall('.//w:tblBorders/*', NS) + a.findall('.//w:tcBorders/*', NS):
+                    if border.get(f'{{{W}}}val') not in ['none', 'nil']:
+                        border.set(f'{{{W}}}sz', '8')
+                        border.set(f'{{{W}}}color', '000000')
                 rows_a, rows_b = a.findall('w:tr', NS), b.findall('w:tr', NS)
                 line, tax = ET.fromstring(template['lineXml']), ET.fromstring(template['taxXml'])
                 table(a, b, 'pricing', counters, [(rows_a[0], rows_b[0]), (rows_a[1], line), (rows_a[3], tax), (rows_a[4], rows_b[1])])

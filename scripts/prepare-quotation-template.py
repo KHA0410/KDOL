@@ -274,6 +274,9 @@ def document_css(root, styles):
         'p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;orphans:2;widows:2}'
         'table{width:100%;border-collapse:collapse;table-layout:fixed}'
         'td{overflow-wrap:anywhere}thead{display:table-header-group}'
+        # Keep the pricing grid visible even when mobile zoom would otherwise
+        # round a thin collapsed border down to an invisible fraction of a pixel.
+        '@media screen{.quote-price-table td{border-width:max(1pt,calc(1px / var(--kdol-preview-zoom,1)))!important}}'
         '.quote-annex{break-before:page;padding-top:0}.quote-annex h2{font-size:14pt;text-align:center;margin:0 0 12pt}'
         '.quote-annex p{margin:6pt 0}'
         '@media print{html{background:white}.quote-paper{width:auto;min-height:0;margin:0;padding:0}'
@@ -312,6 +315,11 @@ def prepare(source):
         for original, replacement in [('[ tên ]', '{{recipientName}}'), ('[ điện thoại ]', '{{recipientPhone}}'), ('[ email ]', '{{recipientEmail}}')]:
             replace_text(nodes[9], original, replacement)
         price_table = nodes[12]
+        # Use explicit one-point black rules in native Word and printed PDF too.
+        for border in price_table.findall('.//w:tblBorders/*', NS) + price_table.findall('.//w:tcBorders/*', NS):
+            if border.get(f'{{{W}}}val') not in ['none', 'nil']:
+                border.set(f'{{{W}}}sz', '8')
+                border.set(f'{{{W}}}color', '000000')
         price_rows = price_table.findall('w:tr', NS)
         line_template = deepcopy(price_rows[1])
         for cell, key in zip(line_template.findall('w:tc', NS), ['index', 'description', 'unit', 'quantity', 'unitPrice', 'amount', 'note']):

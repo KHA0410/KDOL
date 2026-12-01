@@ -90,6 +90,13 @@
 .kdol-export-trigger:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 .kdol-export-menu { position: absolute; top: calc(100% + 0.75rem); right: 0; z-index: 20; width: min(18rem, calc(100vw - 1.5rem)); padding: 0.375rem; border: 1px solid var(--kdol-color-border); border-radius: 0.875rem; color: #1e293b; background: white; box-shadow: var(--kdol-shadow-popover); }
 .kdol-export-menu-title { margin: 0; padding: 0.5rem 0.75rem; color: #64748b; font-size: 0.75rem; font-weight: 600; }
+.kdol-export-filename { min-width: 0; margin-bottom: 0.375rem; padding: 0 0.75rem 0.75rem; border-bottom: 1px solid #e2e8f0; }
+.kdol-export-filename label { display: block; margin-bottom: 0.375rem; color: #163d68; font-size: 0.875rem; font-weight: 600; }
+.kdol-export-filename input { display: block; width: 100%; min-height: 2.75rem; padding: 0.5rem; border: 1px solid #cbd5e1; border-radius: var(--kdol-radius-md); color: #0f172a; background: white; font: inherit; font-size: 1rem; }
+.kdol-export-filename input:focus { outline: 2px solid var(--kdol-color-primary); outline-offset: 1px; }
+.kdol-export-filename-reset { display: block; margin-top: 0.25rem; padding: 0.375rem 0; border: 0; color: var(--kdol-color-primary); background: transparent; font: inherit; font-size: 0.8125rem; cursor: pointer; text-decoration: underline; }
+.kdol-export-filename-reset:focus-visible { outline: 2px solid var(--kdol-color-primary); outline-offset: 2px; }
+.kdol-export-filename p { margin: 0.25rem 0 0; color: #64748b; font-size: 0.75rem; line-height: 1.4; }
 .kdol-export-item { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 4rem; padding: 0.625rem 0.75rem; border: 0; border-radius: var(--kdol-radius-control); color: #163d68; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 .kdol-export-item:hover,.kdol-export-item:focus-visible { outline: none; background: var(--kdol-color-primary-light); }
 .kdol-export-item:focus-visible { outline: 2px solid var(--kdol-color-primary); outline-offset: -2px; }

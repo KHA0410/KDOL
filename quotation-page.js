@@ -3,6 +3,7 @@
     const core = window.KDOL_QUOTATION;
     let sequence = 0;
     let previewResizeObserver;
+    let restorePrintTitle;
     const makeLine = data => ({ ...core.blankLine(), ...data, key: ++sequence });
     Vue.createApp({
         data() {
@@ -14,11 +15,17 @@
             return { form, noticeForm, proposalForm, documentTypes: window.KDOL_DOCUMENT_TYPES, documentType: 'quotation', packages: window.KDOL_QUOTE_CATALOG.build(window.KDOL_QUOTE_PLANS || []), service: '', query: '',
                 selectedPackage: '', catalogStatus: 'Đang kiểm tra giá danh mục…', errors: [], message: '', previewReady: false,
                 activePreview: null, previewScroll: { top: 0, left: 0 }, resetPreviewScroll: false, showExportMenu: false,
-                previewZoom: 100, previewFit: false };
+                previewZoom: 100, previewFit: false, exportNames: {} };
         },
         computed: {
             currentDocument() { return this.documentTypes.find(type => type.id === this.documentType) || this.documentTypes[0]; },
             activeForm() { return this[this.currentDocument.formKey]; },
+            suggestedFilename() { return this.currentDocument.model.filename(this.activeForm); },
+            exportFilename: {
+                get() { return this.exportNames[this.documentType] ?? this.suggestedFilename; },
+                set(value) { this.exportNames[this.documentType] = value; }
+            },
+            outputFilename() { return core.safeFilename(this.exportFilename, this.suggestedFilename); },
             noticeAmountWords() { return window.KDOL_PAYMENT_NOTICE.amountInWords(core.totals(this.noticeForm)?.gross); },
             documentPackages() { return this.documentType === 'payment-proposal' ? this.packages.filter(plan => /^Internet/.test(plan.service)) : this.packages; },
             services() { return [...new Set(this.documentPackages.map(plan => plan.service))]; },
@@ -40,6 +47,7 @@
         },
         watch: {
             documentType(next, previous) {
+                restorePrintTitle?.();
                 this.closeExportMenu();
                 const sourceType = this.documentTypes.find(type => type.id === previous);
                 const targetType = this.documentTypes.find(type => type.id === next);
@@ -132,7 +140,19 @@
                 if (event.key === 'Escape' && this.showExportMenu) {
                     event.preventDefault(); event.stopPropagation(); this.closeExportMenu(true); return;
                 }
-                if (event.key === 'Tab' && this.showExportMenu) { this.closeExportMenu(true); return; }
+                if (event.key === 'Tab' && this.showExportMenu) {
+                    const controls = [...this.$refs.exportPopover.querySelectorAll('input, button:not(:disabled)')];
+                    const index = controls.indexOf(document.activeElement);
+                    const next = index + (event.shiftKey ? -1 : 1);
+                    if (index >= 0 && next >= 0 && next < controls.length) {
+                        event.preventDefault(); controls[next].focus();
+                    } else {
+                        this.closeExportMenu(true);
+                        if (event.shiftKey) event.preventDefault();
+                    }
+                    return;
+                }
+                if (event.target.matches('input, .kdol-export-filename-reset')) return;
                 if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
                 if (!this.showExportMenu && !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
                 event.preventDefault();
@@ -252,6 +272,7 @@
             },
             selectSuggestedPackage(plan) { this.selectedPackage = plan.id; },
             closePackageSuggestions() { this.$refs.packageSearch?.closeSuggestions(); },
+            resetExportFilename() { delete this.exportNames[this.documentType]; },
             addManual() {
                 this.activeForm.lines.push(makeLine(this.documentType === 'payment-notice' ? { priceBasis: 'included' } : {}));
                 this.$nextTick(() => this.focusError('line-' + (this.activeForm.lines.length - 1)));
@@ -294,13 +315,14 @@
                 return false;
             },
             exportWord() {
+                restorePrintTitle?.();
                 this.closeExportMenu(true);
                 if (!this.check()) return;
                 try {
                     const bytes = core.zip(this.currentDocument.model.documentEntries(this.activeForm, this.currentDocument.template));
                     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
                     const url = URL.createObjectURL(blob), link = document.createElement('a');
-                    link.href = url; link.download = this.currentDocument.model.filename(this.activeForm) + '.docx';
+                    link.href = url; link.download = this.outputFilename + '.docx';
                     document.body.append(link); link.click(); link.remove();
                     window.setTimeout(() => URL.revokeObjectURL(url), 60000);
                     this.message = 'Đã xuất Word. Kiểm tra nội dung và thực hiện ký số, đóng dấu trước khi phát hành.';
@@ -310,8 +332,26 @@
                 this.closeExportMenu(true);
                 if (!this.check() || !this.previewReady) return;
                 this.message = 'Chọn “Lưu dưới dạng PDF” trong hộp thoại in; khổ ' + this.currentDocument.paper + ', tỉ lệ 100%, tắt đầu trang/chân trang.';
-                try { this.$refs.previewFrame.contentWindow.focus(); this.$refs.previewFrame.contentWindow.print(); }
-                catch { this.message = 'Trình duyệt chưa mở được hộp thoại in. Hãy thử lại trên Chrome hoặc Edge.'; }
+                restorePrintTitle?.();
+                const frame = this.$refs.previewFrame.contentWindow;
+                const frameDocument = frame.document;
+                const pageTitle = document.title, frameTitle = frameDocument.title;
+                let timer;
+                const restore = () => {
+                    document.title = pageTitle;
+                    frameDocument.title = frameTitle;
+                    window.removeEventListener('afterprint', restore);
+                    frame.removeEventListener('afterprint', restore);
+                    window.clearTimeout(timer);
+                    if (restorePrintTitle === restore) restorePrintTitle = null;
+                };
+                restorePrintTitle = restore;
+                document.title = frameDocument.title = this.outputFilename;
+                window.addEventListener('afterprint', restore);
+                frame.addEventListener('afterprint', restore);
+                timer = window.setTimeout(restore, 60000);
+                try { frame.focus(); frame.print(); }
+                catch { restore(); this.message = 'Trình duyệt chưa mở được hộp thoại in. Hãy thử lại trên Chrome hoặc Edge.'; }
             },
             async loadCatalog() {
                 const source = window.KDOL_DATA_SOURCE;
@@ -339,6 +379,7 @@
             }
         },
         beforeUnmount() {
+            restorePrintTitle?.();
             document.removeEventListener('pointerdown', this.dismissExportMenu);
             window.removeEventListener('resize', this.handlePreviewResize);
             previewResizeObserver?.disconnect();

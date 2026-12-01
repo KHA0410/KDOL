@@ -315,6 +315,104 @@ def verify_payment_proposal(page, context):
     assert page.locator('#quote-reason').input_value().endswith(' QA')
 
 
+def verify_export_options(browser, origin, device):
+    context = browser.new_context(**device, accept_downloads=True)
+    try:
+        context.route('**/rest/v1/**', lambda route: route.fulfill(status=200, content_type='application/json', body='[]'))
+        page = context.new_page()
+        page.goto(origin + '/bao-gia.html')
+        page.wait_for_function("!document.querySelector('.kdol-preview-zoom-value').disabled")
+        fields = {
+            'quoteNumber': '321', 'date': '2026-12-01', 'subject': 'Internet', 'customerName': 'Công ty kiểm tra',
+            'customerAddress': '123 Nguyễn Huệ, TP. Hồ Chí Minh', 'taxCode': '0312345678',
+            'recipientName': 'Nguyễn Văn An', 'recipientPhone': '0901234567', 'recipientEmail': 'an@example.com',
+            'contactName': 'Lê Hoàng Phúc', 'contactPhone': '0912345678', 'contactEmail': 'phuc@example.com',
+            'directorName': 'Nguyễn Văn Bình', 'directorUnit': 'TT CSKH',
+        }
+        for field, value in fields.items():
+            page.locator('#quote-' + field).fill(value)
+        page.locator('#quote-line-0 [data-preview-field="description"]').fill('Dịch vụ Internet')
+        page.locator('#quote-line-0 [data-preview-field="unitPrice"]').fill('100000')
+        page.wait_for_function("!document.querySelector('.kdol-preview-zoom-value').disabled")
+        frame = page.frames[1]
+        for zoom in [25, 46, 100, 200]:
+            page.evaluate('(zoom) => document.querySelector("#quotation-app").__vue_app__._instance.proxy.setPreviewZoom(zoom)', zoom)
+            borders = frame.locator('.quote-price-table td').evaluate_all('''cells => cells.flatMap(cell => {
+                const css = getComputedStyle(cell);
+                return ['Top','Right','Bottom','Left'].map(side => ({
+                    width: parseFloat(css['border' + side + 'Width']), style: css['border' + side + 'Style'], color: css['border' + side + 'Color']
+                }));
+            })''')
+            # Chromium can round a zoomed border down by one device pixel.
+            minimum = 1 - 1 / device['device_scale_factor'] - 0.01
+            assert all(border['width'] * zoom / 100 >= minimum and border['style'] == 'solid' and border['color'] == 'rgb(0, 0, 0)' for border in borders), (zoom, borders[:4])
+        page.emulate_media(media='print')
+        assert frame.locator('.quote-price-table td').first.evaluate('(cell) => parseFloat(getComputedStyle(cell).borderTopWidth)') >= 1
+        page.emulate_media(media='screen')
+        page.get_by_role('button', name='Vừa khung', exact=True).click()
+        page.locator('iframe').scroll_into_view_if_needed()
+        page.screenshot(path=str(ARTIFACTS / (browser.browser_type.name + '-export-borders.png')), animations='disabled')
+        trigger = page.get_by_role('button', name='Xuất văn bản', exact=True)
+        trigger.click()
+        name_input = page.get_by_role('textbox', name='Tên file xuất', exact=True)
+        assert name_input.input_value() == 'Bao_gia_321_2026-12-01'
+        name_input.fill('Báo giá khách hàng.docx')
+        name_input.press('Home')
+        assert name_input.evaluate('(field) => document.activeElement === field')
+        name_input.press('Tab')
+        assert page.get_by_role('button', name='Dùng tên mặc định', exact=True).evaluate('(button) => document.activeElement === button')
+        page.get_by_role('button', name='Dùng tên mặc định', exact=True).press('Tab')
+        assert page.get_by_role('menuitem', name='Xuất Word', exact=True).evaluate('(button) => document.activeElement === button')
+        with page.expect_download() as downloaded:
+            page.get_by_role('menuitem', name='Xuất Word', exact=True).click()
+        assert downloaded.value.suggested_filename == 'Báo giá khách hàng.docx'
+        saved = ARTIFACTS / (browser.browser_type.name + '-custom-name.docx')
+        downloaded.value.save_as(saved)
+        with ZipFile(saved) as archive:
+            ns = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
+            table = ET.fromstring(archive.read('word/document.xml')).find('w:body', ns).findall('w:tbl', ns)[1]
+            borders = table.findall('.//w:tcBorders/*', ns) + table.findall('w:tblPr/w:tblBorders/*', ns)
+            assert borders and all(border.get('{'+ns['w']+'}sz') == '8' and border.get('{'+ns['w']+'}color') == '000000' for border in borders)
+        trigger.click()
+        name_input.fill('Báo giá tháng 12.pdf')
+        original_title = page.title()
+        original_frame_title = frame.title()
+        frame.evaluate('window.print = () => { window.__printedTitles = [document.title, parent.document.title]; }')
+        page.get_by_role('menuitem', name='PDF / In', exact=True).click()
+        assert frame.evaluate('window.__printedTitles') == ['Báo giá tháng 12', 'Báo giá tháng 12']
+        # The top-level afterprint hook restores both document titles.
+        page.evaluate("window.dispatchEvent(new Event('afterprint'))")
+        assert page.title() == original_title and frame.title() == original_frame_title, {
+            'original': [original_title, original_frame_title], 'restored': [page.title(), frame.title()]
+        }
+        if browser.browser_type.name == 'chromium':
+            print_context = browser.new_context()
+            try:
+                printed = print_context.new_page()
+                printed.set_content(frame.content())
+                printed.pdf(path=str(ARTIFACTS / 'export-options.pdf'), prefer_css_page_size=True, print_background=True)
+                assert (ARTIFACTS / 'export-options.pdf').read_bytes().startswith(b'%PDF-')
+            finally:
+                print_context.close()
+        page.locator('#document-type').select_option('payment-notice')
+        trigger.click()
+        assert name_input.input_value().startswith('Thong_bao_thanh_toan_')
+        name_input.fill('Thông báo riêng')
+        name_input.press('Escape')
+        page.locator('#document-type').select_option('quotation')
+        trigger.click()
+        assert name_input.input_value() == 'Báo giá tháng 12.pdf'
+        bounds = page.get_by_role('dialog', name='Xuất văn bản', exact=True).bounding_box()
+        assert bounds['x'] >= 0 and bounds['x'] + bounds['width'] <= 390
+        assert bounds['y'] + bounds['height'] <= 844
+        page.screenshot(path=str(ARTIFACTS / (browser.browser_type.name + '-export-options.png')), animations='disabled')
+        page.get_by_role('button', name='Dùng tên mặc định', exact=True).click()
+        assert name_input.input_value() == 'Bao_gia_321_2026-12-01'
+        return {'passed': True, 'engine': browser.browser_type.name, 'borderZooms': [25,46,100,200], 'customDocx': downloaded.value.suggested_filename, 'pdfTitleVerified': True}
+    finally:
+        context.close()
+
+
 def verify():
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(ROOT)))
@@ -323,7 +421,11 @@ def verify():
     try:
         with sync_playwright() as playwright:
             installed = Path.home() / 'AppData/Local/ms-playwright/chromium-1161/chrome-win/chrome.exe'
-            browser = playwright.webkit.launch(headless=True) if '--package-search-webkit' in sys.argv else playwright.chromium.launch(headless=True, executable_path=str(installed) if installed.exists() else None)
+            browser = playwright.webkit.launch(headless=True) if '--package-search-webkit' in sys.argv or '--export-options-webkit' in sys.argv else playwright.chromium.launch(headless=True, executable_path=str(installed) if installed.exists() else None)
+            if '--export-options' in sys.argv or '--export-options-webkit' in sys.argv:
+                print(json.dumps(verify_export_options(browser, origin, playwright.devices['iPhone 13'])))
+                browser.close()
+                return
             if '--mobile-typography' in sys.argv:
                 verify_mobile_typography(browser, origin, playwright.devices['iPhone 13'], 'chromium')
                 browser.close()

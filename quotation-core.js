@@ -164,7 +164,13 @@
         return output;
     }
     function filename(form) { return ('Bao_gia_' + (form.quoteNumber || form.customerName || 'VNPT') + '_' + form.date).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 150); }
-    const api = { defaults, blankLine, calculateLine, totals, validate, preview, documentEntries, zip, filename, money, escape,
+    function safeFilename(value, fallback) {
+        const clean = name => String(name ?? '').normalize('NFC').trim().replace(/(?:\.(?:docx|pdf))+$/i, '')
+            .replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g, '_').slice(0, 150).replace(/[. ]+$/, '');
+        const name = clean(value) || clean(fallback) || 'Van_ban';
+        return /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name) ? '_' + name : name;
+    }
+    const api = { defaults, blankLine, calculateLine, totals, validate, preview, documentEntries, zip, filename, safeFilename, money, escape,
         render: { fill, xmlText, htmlText, htmlField, previewFocusCss } };
     if (typeof module === 'object' && module.exports) module.exports = api; else root.KDOL_QUOTATION = api;
 })(globalThis);
