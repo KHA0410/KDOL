@@ -27,7 +27,7 @@ test('shared reference and date rules reach the quotation header and annex in pr
     assert.equal(form.quoteNumber, '7');
 });
 
-test('quotation native parts meet the guide for margins, typography, signing space and independent annex numbering', () => {
+test('quotation native parts meet the guide with the requested signature spacing and independent annex numbering', () => {
     const result = spawnSync('python', ['scripts/verify-quotation-formatting.py'], { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(JSON.parse(result.stdout).passed, true);

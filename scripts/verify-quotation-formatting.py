@@ -79,7 +79,8 @@ process.stdout.write(JSON.stringify({entries:c.documentEntries(f,t),html:c.previ
         role(prefix, name)
     for prefix in ['VIỄN THÔNG TP.', 'TRUNG TÂM', 'CỘNG HOÀ', 'Độc lập']:
         assert attribute(paragraph(prefix), 'w:pPr/w:spacing', 'line') == '240'
-    assert attribute(paragraph('Lê Văn Cường'), 'w:pPr/w:spacing', 'before') == fmt.twips(45)
+    # The user explicitly chose 65 pt instead of the guide's 45–50 mm gap.
+    assert attribute(paragraph('Lê Văn Cường'), 'w:pPr/w:spacing', 'before') == str(65 * 20)
     for p in root.findall('w:body/w:p', NS):
         if text(p).startswith(('VNPT TP.HCM', '-Báo giá')):
             assert int(attribute(p, 'w:pPr/w:spacing', 'after')) >= 120
@@ -98,6 +99,12 @@ process.stdout.write(JSON.stringify({entries:c.documentEntries(f,t),html:c.previ
     signature_row = root.findall('w:body/w:tbl', NS)[-1].find('w:tr', NS)
     assert signature_row.find('w:trPr/w:cantSplit', NS) is not None
     assert list(signature_row).index(signature_row.find('w:trPr', NS)) < list(signature_row).index(signature_row.find('w:tc', NS))
+    blocks = list(root.find('w:body', NS))
+    signature = root.findall('w:body/w:tbl', NS)[-1]
+    closing_notes = blocks[blocks.index(signature) - 2:blocks.index(signature)]
+    assert all(text(p).startswith('-Báo giá') and attribute(p, 'w:pPr/w:keepNext') == '1' for p in closing_notes)
+    assert '<section class="quote-closing">' in output['html']
+    assert '.quote-closing,.quote-signature{break-inside:avoid}' in output['html']
     without = ET.fromstring(output['withoutAnnex']['word/document.xml'])
     assert len(without.findall('.//w:sectPr', NS)) == 1
     for xml in entries.values():

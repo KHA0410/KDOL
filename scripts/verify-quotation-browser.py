@@ -552,9 +552,9 @@ def verify():
             signature_gap = frame.evaluate('''() => {
                 const name = document.querySelector('[data-quote-field="directorName"]').closest('p').getBoundingClientRect();
                 const title = document.querySelector('[data-quote-field="signerTitle"]').closest('p').getBoundingClientRect();
-                return (name.top - title.bottom) * 25.4 / 96;
+                return (name.top - title.bottom) * 72 / 96;
             }''')
-            assert 44.9 <= signature_gap <= 50, signature_gap
+            assert 64.9 <= signature_gap <= 65.1, signature_gap
             assert frame.locator('[data-quote-field="signingPrefix"]').inner_text().strip() == 'TUQ.'
             assert frame.locator('[data-quote-field="signerTitle"]').inner_text() == 'PHÓ GIÁM ĐỐC'
             assert frame.locator('[data-quote-field="signerTitle"]').evaluate('(field) => getComputedStyle(field).fontWeight') == '700'

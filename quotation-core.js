@@ -131,6 +131,48 @@
         const paragraphs = xml ? /<w:p\b[^>]*>[\s\S]*?<\/w:p>/g : /<p\b[^>]*>[\s\S]*?<\/p>/g;
         return source.replace(paragraphs, paragraph => paragraph.includes('{{installationSummary}}') ? '' : paragraph);
     }
+    function updatePreviewLineSpacing(doc, template) {
+        // Always measure the single-spaced document first, so shortening the
+        // form can return it to 1.0 and zoom cannot change the chosen spacing.
+        const html = doc?.documentElement;
+        if (!html) return 1;
+        html.dataset.quoteLineSpacing = '1';
+        html.dataset.quoteMeasuring = 'true';
+        try {
+            const paper = doc.querySelector('.quote-paper');
+            if (!paper) return 1;
+            const box = paper.getBoundingClientRect();
+            const style = doc.defaultView.getComputedStyle(paper);
+            const width = parseFloat(style.width);
+            const scale = width > 0 ? box.width / width : 1;
+            if (!(scale > 0)) return 1;
+            const paddingTop = parseFloat(style.paddingTop) || 0;
+            let bottom = box.top + paddingTop * scale;
+            for (const block of paper.children) {
+                // An installation annex has its own pages, independently of whether
+                // the quotation itself fits a page.
+                if (block.classList.contains('quote-annex')) continue;
+                const margin = parseFloat(doc.defaultView.getComputedStyle(block).marginBottom) || 0;
+                bottom = Math.max(bottom, block.getBoundingClientRect().bottom + margin * scale);
+            }
+            const settings = template.formatProfile || documentFormat.rules;
+            const available = (settings.page.heightMm - settings.marginsMm.top - settings.marginsMm.bottom) * 96 / 25.4;
+            const height = (bottom - box.top) / scale - paddingTop;
+            const spacing = height > available + 1 ? 1.5 : 1;
+            html.dataset.quoteLineSpacing = String(spacing);
+            return spacing;
+        } finally {
+            delete html.dataset.quoteMeasuring;
+        }
+    }
+    function nativeLineSpacing(entries, spacing) {
+        const line = spacing === 1.5 ? 360 : 240;
+        const paragraph = /<w:p\b[^>]*>[\s\S]*?<\/w:p>/g;
+        const replaceSpacing = xml => xml.replace(/(<w:spacing\b[^>]*\bw:line=")[^"]+"/g, (_, prefix) => prefix + line + '"');
+        return { ...entries,
+            'word/document.xml': entries['word/document.xml'].replace(paragraph, p => /<w:pStyle\b[^>]*\bw:val="KDOLBody"/.test(p) ? replaceSpacing(p) : p),
+            'word/styles.xml': entries['word/styles.xml'].replace(/<w:style\b[^>]*\bw:styleId="KDOLBody"[^>]*>[\s\S]*?<\/w:style>/g, replaceSpacing) };
+    }
     function preview(form, template) {
         const rows = form.lines.map((line, i) => fill(template.lineHtml, lineValues(line, i), htmlField).replace(/^<tr\b/, `<tr data-quote-row="${i}"`)).join('');
         const taxes = (totals(form)?.taxes || []).map(tax => fill(template.taxHtml, { rate: tax.rate, taxAmount: money(tax.amount) }, htmlField).replace(/^<tr\b/, `<tr data-quote-tax-rate="${tax.rate}"`)).join('');
@@ -142,7 +184,7 @@
         const body = visibleTemplate(template.html, form, false).replace(/\{\{(\w+)\}\}/g, (_, key) => special[key] ?? htmlField(fields[key] ?? '', key));
         return '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escape(filename(form)) + '</title><style>' + template.css + previewFocusCss + '</style></head><body><main class="quote-paper">' + body + '</main></body></html>';
     }
-    function documentEntries(form, template) {
+    function documentEntries(form, template, options = {}) {
         const errors = validate(form);
         if (errors.length) throw new Error(errors[0].message);
         const rows = form.lines.map((line, i) => fill(template.lineXml, lineValues(line, i), xmlText)).join('');
@@ -154,7 +196,7 @@
         const section = appendix ? template.sectionXml.replace(/<w:titlePg[^>]*\/>/, '<w:titlePg w:val="0"/>') : template.sectionXml;
         const special = { ROWS: rows, TAXES: taxes, ANNEX: appendix, SECTION: section, EXTRA_NOTE: extraNote, HEADER_SALES_UNIT_XML: header.xml, ...ruleParts(form, template, true) };
         const xml = visibleTemplate(template.entries['word/document.xml'], form, true).replace(/\{\{(\w+)\}\}/g, (_, key) => special[key] ?? xmlText(fields[key]));
-        return { ...template.entries, 'word/document.xml': xml };
+        return nativeLineSpacing({ ...template.entries, 'word/document.xml': xml }, options.lineSpacing);
     }
     // A standard, uncompressed ZIP container: DOCX stays native and editable in Word.
     function zip(entries) {
@@ -190,7 +232,7 @@
         const name = clean(value) || clean(fallback) || 'Van_ban';
         return /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name) ? '_' + name : name;
     }
-    const api = { defaults, blankLine, calculateLine, totals, validate, preview, documentEntries, zip, filename, safeFilename, money, escape, format: documentFormat,
+    const api = { defaults, blankLine, calculateLine, totals, validate, preview, documentEntries, updatePreviewLineSpacing, zip, filename, safeFilename, money, escape, format: documentFormat,
         render: { fill, xmlText, htmlText, htmlField, previewFocusCss } };
     if (typeof module === 'object' && module.exports) module.exports = api; else root.KDOL_QUOTATION = api;
 })(globalThis);

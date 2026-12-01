@@ -27,16 +27,16 @@
     <script defer src="leased-line-data.js"></script>
     <script defer src="document-format-rules.js?v=20261201-1"></script>
     <script defer src="document-format.js?v=20261201-1"></script>
-    <script defer src="quotation-template.js?v=20261201-contact-unit"></script>
-    <script defer src="quotation-core.js?v=20261201-archive-default"></script>
+    <script defer src="quotation-template.js?v=20261201-word-leading"></script>
+    <script defer src="quotation-core.js?v=20261201-auto-spacing"></script>
     <script defer src="payment-notice-template.js?v=20261130-mobile-text"></script>
     <script defer src="payment-notice-core.js?v=20261201-common-format"></script>
     <script defer src="payment-proposal-template.js?v=20261130-1"></script>
     <script defer src="payment-proposal-core.js?v=20261201-common-format"></script>
-    <script defer src="document-types.js?v=20261201-standard-quote"></script>
+    <script defer src="document-types.js?v=20261201-signature-flow"></script>
     <script defer src="quotation-catalog.js"></script>
     <script defer src="package-search.js?v=20261130-1"></script>
-    <script defer src="quotation-page.js?v=20261201-export-options"></script>
+    <script defer src="quotation-page.js?v=20261201-auto-spacing"></script>
 </head>
 <body class="kdol-quote-body">
     <div id="quotation-app" v-cloak>
@@ -61,7 +61,7 @@
                             <p id="document-export-filename-hint">Đuôi .docx hoặc .pdf được thêm theo định dạng xuất.</p>
                         </div>
                         <div id="document-export-menu" role="menu" aria-label="Định dạng xuất">
-                        <button type="button" role="menuitem" tabindex="-1" class="kdol-export-item" aria-label="Xuất Word" @click="exportWord">
+                        <button type="button" role="menuitem" tabindex="-1" class="kdol-export-item" aria-label="Xuất Word" @click="exportWord" :disabled="documentType === 'quotation' && !previewReady">
                             <span class="kdol-export-item-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"/></svg></span>
                             <span><strong>Word</strong><small>Tệp .docx, có thể chỉnh sửa</small></span>
                         </button>
@@ -281,7 +281,7 @@
             </form>
             <section class="kdol-quote-preview" aria-labelledby="quote-preview-title">
                 <div class="kdol-quote-preview-heading">
-                    <h2 id="quote-preview-title">Xem trước</h2><span>{{ currentDocument.paper }} · {{ currentDocument.typography }}</span>
+                    <h2 id="quote-preview-title">Xem trước</h2><span>{{ currentDocument.paper }} · {{ currentDocument.typography }}<template v-if="documentType === 'quotation'"> · Giãn dòng {{ quotationLineSpacing === 1.5 ? '1,5' : '1,0' }}</template></span>
                     <div class="kdol-preview-toolbar" role="group" aria-label="Thu phóng bản xem trước">
                         <div class="kdol-preview-zoom">
                             <button type="button" class="kdol-preview-zoom-step" @click="setPreviewZoom(previewZoom - 10)" :disabled="!previewReady || previewZoom <= 25" aria-label="Thu nhỏ bản xem trước" title="Thu nhỏ"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>

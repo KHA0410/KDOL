@@ -15,7 +15,7 @@
             return { form, noticeForm, proposalForm, documentTypes: window.KDOL_DOCUMENT_TYPES, documentType: 'quotation', packages: window.KDOL_QUOTE_CATALOG.build(window.KDOL_QUOTE_PLANS || []), service: '', query: '',
                 selectedPackage: '', catalogStatus: 'Đang kiểm tra giá danh mục…', errors: [], message: '', previewReady: false,
                 activePreview: null, previewScroll: { top: 0, left: 0 }, resetPreviewScroll: false, showExportMenu: false,
-                previewZoom: 100, previewFit: false, exportNames: {} };
+                previewZoom: 100, previewFit: false, quotationLineSpacing: 1, exportNames: {} };
         },
         computed: {
             currentDocument() { return this.documentTypes.find(type => type.id === this.documentType) || this.documentTypes[0]; },
@@ -75,6 +75,12 @@
             }
         },
         methods: {
+            prepareQuotationLayout() {
+                if (this.documentType !== 'quotation') return 1;
+                const doc = this.$refs.previewFrame?.contentDocument;
+                this.quotationLineSpacing = core.updatePreviewLineSpacing(doc, this.currentDocument.template);
+                return this.quotationLineSpacing;
+            },
             setPreviewZoom(value) {
                 const next = Number(value);
                 if (!Number.isFinite(next)) return;
@@ -238,14 +244,22 @@
                 this.previewScroll = { top: window.scrollY, left: window.scrollX };
             },
             onPreviewLoad() {
-                this.previewReady = true;
-                const savedScroll = { ...this.previewScroll };
-                this.applyPreviewZoom();
-                const window = this.$refs.previewFrame?.contentWindow;
-                if (window) window.scrollTo(savedScroll.left, savedScroll.top);
-                if (window) window.document.addEventListener('pointerdown', () => { this.closeExportMenu(); this.$refs.packageSearch?.closeSuggestions(); });
-                this.resetPreviewScroll = false;
-                this.syncPreviewFocus();
+                const frame = this.$refs.previewFrame;
+                const doc = frame?.contentDocument;
+                const finish = () => {
+                    if (!doc || frame.contentDocument !== doc) return;
+                    this.previewReady = true;
+                    const savedScroll = { ...this.previewScroll };
+                    this.prepareQuotationLayout();
+                    this.applyPreviewZoom();
+                    const window = frame.contentWindow;
+                    window.scrollTo(savedScroll.left, savedScroll.top);
+                    doc.addEventListener('pointerdown', () => { this.closeExportMenu(); this.$refs.packageSearch?.closeSuggestions(); });
+                    this.resetPreviewScroll = false;
+                    this.syncPreviewFocus();
+                };
+                if (doc?.fonts?.status === 'loading') doc.fonts.ready.then(finish, finish);
+                else finish();
             },
             focusError(field) {
                 const element = document.getElementById('quote-' + field);
@@ -314,12 +328,18 @@
                 this.$nextTick(() => { this.$refs.errorSummary?.focus(); this.$refs.errorSummary?.scrollIntoView({ block: 'start' }); });
                 return false;
             },
-            exportWord() {
+            async exportWord() {
                 restorePrintTitle?.();
                 this.closeExportMenu(true);
                 if (!this.check()) return;
+                await this.$nextTick();
+                if (this.documentType === 'quotation' && !this.previewReady) {
+                    this.message = 'Bản xem trước đang cập nhật, vui lòng xuất lại khi đã hiển thị xong.';
+                    return;
+                }
                 try {
-                    const bytes = core.zip(this.currentDocument.model.documentEntries(this.activeForm, this.currentDocument.template));
+                    const options = { lineSpacing: this.prepareQuotationLayout() };
+                    const bytes = core.zip(this.currentDocument.model.documentEntries(this.activeForm, this.currentDocument.template, options));
                     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
                     const url = URL.createObjectURL(blob), link = document.createElement('a');
                     link.href = url; link.download = this.outputFilename + '.docx';
@@ -331,6 +351,7 @@
             exportPdf() {
                 this.closeExportMenu(true);
                 if (!this.check() || !this.previewReady) return;
+                this.prepareQuotationLayout();
                 this.message = 'Chọn “Lưu dưới dạng PDF” trong hộp thoại in; khổ ' + this.currentDocument.paper + ', tỉ lệ 100%, tắt đầu trang/chân trang.';
                 restorePrintTitle?.();
                 const frame = this.$refs.previewFrame.contentWindow;

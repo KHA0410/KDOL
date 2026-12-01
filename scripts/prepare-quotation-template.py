@@ -157,7 +157,9 @@ def paragraph_html(p, nowrap=False):
     line = value(p, 'w:pPr/w:spacing', 'line')
     rule = value(p, 'w:pPr/w:spacing', 'lineRule', 'auto')
     if line:
-        css.append(f'line-height:{int(line) / 240:g}' if rule == 'auto' else f'line-height:{int(line) / 20:g}pt')
+        # Word's "single" line uses font ascent/descent/leading, not simply 1em.
+        # Other document templates retain their previous rendering via fallback 1.
+        css.append(f'line-height:calc(var(--kdol-auto-line-height,1) * {int(line) / 240:g})' if rule == 'auto' else f'line-height:{int(line) / 20:g}pt')
     if p.find('w:pPr/w:keepNext', NS) is not None and value(p, 'w:pPr/w:keepNext', default='1') not in ['0', 'false', 'off']:
         css.append('break-after:avoid')
     if p.find('w:pPr/w:keepLines', NS) is not None and value(p, 'w:pPr/w:keepLines', default='1') not in ['0', 'false', 'off']:
@@ -206,7 +208,8 @@ def paragraph_html(p, nowrap=False):
         rendered += segments[-1]
     else:
         rendered = segments[0]
-    return f'<p style="{";".join(css)}">{rendered or "&nbsp;"}</p>'
+    spacing_attribute = ' data-quote-spacing="body"' if style_id == 'KDOLBody' else ''
+    return f'<p{spacing_attribute} style="{";".join(css)}">{rendered or "&nbsp;"}</p>'
 
 
 def row_html(row, table):
@@ -413,8 +416,30 @@ def prepare(source):
             fmt.run_properties(fmt.properties(terminal), {'sizePt': 1})
         set_text(archive_line, '- Lưu: {{archiveUnit}}, {{archiveOfficer}} ({{archiveCopies}}b).')
         signatures[1].remove(signer_paragraphs[1])
-        fmt.child(fmt.properties(signer_paragraphs[2]), 'spacing', before=fmt.twips(fmt.RULES['signature']['clearanceMm']), after=0, line=276, lineRule='auto')
+        # User-requested quotation exception to the guide's 45–50 mm signing gap.
+        fmt.child(fmt.properties(signer_paragraphs[2]), 'spacing', before=65 * 20, after=0, line=276, lineRule='auto')
         fmt.child(fmt.child(nodes[21].find('w:tr', NS), 'trPr'), 'cantSplit', val=1)
+        # Save vertical space without changing text size, paragraph gaps or the
+        # requested signing area. Single spacing is within the guide's 1–1.5 range.
+        for tree in [root, line_template, tax_template]:
+            for paragraph in tree.findall('.//w:p', NS):
+                spacing = paragraph.find('w:pPr/w:spacing', NS)
+                if spacing is not None and spacing.get(f'{{{W}}}lineRule', 'auto') == 'auto':
+                    spacing.set(f'{{{W}}}line', '240')
+        for index in [11, 20]:
+            if nodes[index].tag == f'{{{W}}}p' and not text(nodes[index]).strip():
+                body.remove(nodes[index])
+        # If another page is needed, it must contain body text with the signing
+        # block, rather than the signing block alone.
+        for index in [18, 19]:
+            fmt.child(fmt.properties(nodes[index]), 'keepNext', val=1)
+        # Explicitly identify paragraphs that may switch to 1.5 spacing. Header,
+        # document title, signature and technical separator paragraphs stay fixed.
+        spacing_paragraphs = [p for p in body.findall('w:p', NS) if p not in [nodes[3], nodes[4], nodes[22]]]
+        spacing_paragraphs += price_table.findall('.//w:p', NS)
+        spacing_paragraphs += line_template.findall('.//w:p', NS) + tax_template.findall('.//w:p', NS)
+        for paragraph in spacing_paragraphs:
+            fmt.child(fmt.properties(paragraph), 'pStyle', val='KDOLBody')
         # Bullet paragraphs keep hanging indents; prose retains the 10 mm first line.
         for index in [14, 16, 17, 18, 19]:
             fmt.child(fmt.properties(nodes[index]), 'ind', left=fmt.twips(10), hanging=360)
@@ -483,6 +508,8 @@ def prepare(source):
         body.insert(note_index, nodes[17])
         preview = []
         for node in body:
+            if node is nodes[18]:
+                preview.append('<section class="quote-closing">')
             if node.tag == f'{{{W}}}p':
                 preview.append('{{EXTRA_NOTE}}' if node is nodes[17] else paragraph_html(node))
             elif node.tag == f'{{{W}}}tbl':
@@ -493,6 +520,7 @@ def prepare(source):
                     markup = table_html(node)
                     if node is nodes[21]: markup = markup.replace('quote-layout-table', 'quote-layout-table quote-signature', 1)
                     preview.append(markup)
+                    if node is nodes[21]: preview.append('</section>')
             elif node.tag == 'QUOTE_SUBJECT_RULE':
                 preview.append('{{SUBJECT_RULE}}')
         content_types = '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'
@@ -501,6 +529,12 @@ def prepare(source):
         styles = archive.read('word/styles.xml').decode('utf-8')
         styles = re.sub(r'(<w:color\b[^>]*w:val=")[^"]+', r'\g<1>000000', styles)
         styles = fmt.standard_styles(styles)
+        style_root = ET.fromstring(styles)
+        body_style = ET.SubElement(style_root, f'{{{W}}}style', {f'{{{W}}}type': 'paragraph', f'{{{W}}}styleId': 'KDOLBody'})
+        fmt.child(body_style, 'name', val='KDOL quotation body')
+        fmt.child(body_style, 'basedOn', val=DEFAULT_STYLE)
+        fmt.child(fmt.child(body_style, 'pPr'), 'spacing', line=240, lineRule='auto')
+        styles = fmt.serialize(style_root, styles)
         entries = {'[Content_Types].xml': content_types, '_rels/.rels': rels, 'word/styles.xml': styles, 'word/_rels/document.xml.rels': document_rels}
         fmt.header_parts(entries, root)
         section_xml = fmt.serialize(root.find('w:body/w:sectPr', NS))
@@ -511,13 +545,22 @@ def prepare(source):
         header_width = int(value(sales_unit_cell, 'w:tcPr/w:tcW', 'w'))
         rule_layout = {'issuerWidthTwips': header_width, 'mottoWidthTwips': int(value(header[0].findall('w:tc', NS)[1], 'w:tcPr/w:tcW', 'w')), 'bodyWidthTwips': available}
         css = fmt.html_css() + document_css(root, styles)
-        css += '.quote-signature{break-inside:avoid}.quote-rule{break-before:avoid;break-after:avoid}.quote-annex{page:quotation-annex}.quote-annex-reference{text-align:center!important;font-style:italic;text-indent:0!important}'
+        css += '.quote-closing,.quote-signature{break-inside:avoid}.quote-rule{break-before:avoid;break-after:avoid}.quote-annex{page:quotation-annex;line-height:1}.quote-annex-reference{text-align:center!important;font-style:italic;text-indent:0!important}'
+        # Times New Roman hhea: (1825 ascent + 443 descent + 87 leading) / 2048.
+        # Confirmed against single-spaced paragraphs in Microsoft Word: 13pt text
+        # occupies approximately 15pt per line. Keep the A4 dimensions unchanged.
+        word_single_line_factor = 2355 / 2048
+        css += f'.quote-paper{{--kdol-auto-line-height:{word_single_line_factor};}}'
+        css += 'html[data-quote-line-spacing="1.5"] [data-quote-spacing="body"]{line-height:calc(var(--kdol-auto-line-height,1) * 1.5)!important}'
+        css += 'html[data-quote-measuring] .quote-empty-anchor{display:none!important}html[data-quote-measuring] .quote-price-table td{border-width:1pt!important}'
         # A page-scoped counter increments only on annex pages, independently of page.
         # https://www.w3.org/TR/css-page-3/#page-based-counters
         css += '@page quotation-annex{counter-increment:annex-page;@top-center{content:counter(annex-page)}}'
         data = {
             'source': Path(source).name,
-            'formatStandard': fmt.RULES['id'], 'formatProfile': fmt.RULES,
+            'formatStandard': fmt.RULES['id'], 'formatProfile': {**fmt.RULES, 'body': {**fmt.RULES['body'], 'lineSpacing': 1}},
+            'formatExceptions': [{'role': 'signerName', 'property': 'spaceBeforePt', 'value': 65, 'reason': 'user-request'}],
+            'wordLayout': {'singleLineHeightFactor': word_single_line_factor, 'font': 'Times New Roman'},
             'salesUnitLayout': {'widthTwips': header_width, 'fontPoints': 12},
             'ruleLayout': rule_layout, 'sectionXml': section_xml,
             'css': css,
