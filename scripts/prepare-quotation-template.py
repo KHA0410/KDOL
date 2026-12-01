@@ -395,9 +395,12 @@ def prepare(source):
         # under the value instead of returning to the left margin.
         colon_position = 3133
         value_position = colon_position + 140
+        # The dash and following spaces add about 5 mm, so this inset aligns
+        # the label text with the introduction's 10 mm first-line indent.
+        label_position = int(fmt.twips(5))
         for paragraph in role_paragraphs['recipient']:
             ppr = fmt.properties(paragraph)
-            indent = fmt.child(ppr, 'ind', left=value_position, right=0, hanging=value_position)
+            indent = fmt.child(ppr, 'ind', left=value_position, right=0, hanging=value_position - label_position)
             indent.attrib.pop(f'{{{W}}}firstLine', None)
             tabs = fmt.child(ppr, 'tabs')
             tabs.clear()

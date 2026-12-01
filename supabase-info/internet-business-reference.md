@@ -12,12 +12,12 @@ Tab Doanh nghiệp mặc định giá Hiện hành, kỳ tháng. Theo xác nhậ
 
 | Nhóm | Dòng Excel | Số cấu hình | Đang cung cấp |
 | --- | --- | ---: | ---: |
-| FiberIoT / FiberXtra | 5–12 | 8 | 5 |
+| FiberIoT / FiberXtra | 5–12 và ảnh bổ sung | 9 | 6 |
 | FiberEco / Fiber / FiberVip | 17–30 | 14 | 14 |
 | FiberS / FiberWifi / Fiber Pro | 36–42 | 7 | 7 |
 | FiberOn | 48–51 | 4 | 1 |
 | FiberM | 57–59 | 3 | 3 |
-| Tổng | | 36 | 30 |
+| Tổng | | 37 | 31 |
 
 Sáu cấu hình ghi dừng từ 15/08: FiberIoT1, FiberIoT2, FiberXtra1, FiberOn1 và hai cấu hình FibeOn2 (IP động/IP tĩnh). Mặc định ẩn; bật Hiện gói đã dừng để tra lịch sử, không cho sao chép báo giá bán mới. Giữ tên `FibeOn2` đúng nguồn và ghi thêm loại IP để phân biệt hai dòng.
 
@@ -43,6 +43,8 @@ Mỗi bộ ba cột lần lượt là tháng / kỳ ngắn / kỳ dài. Không l
 
 ### Xác nhận của người dùng
 
+- Cập nhật ảnh ngày 01/12/2026: bổ sung FiberXtra1.5, 400 Mbps, IPv4 động, 01 subnet/56 LAN IPv6 tĩnh, XGSPON. Giá đã VAT 10%: 350.000đ/tháng, 2.100.000đ/kỳ 6/7 tháng, 4.200.000đ/kỳ 12/13/14 tháng. Không áp dụng CKTM nên luôn dùng giá hiện hành; ảnh không ghi băng thông quốc tế nên để trống. Dữ liệu bổ sung ngoài 36 dòng Excel gốc.
+- FiberXtra2 cập nhật 500 Mbps, IPv6 01 subnet/56 LAN tĩnh, XGSPON và nhãn kỳ 6/7, 12/13/14 tháng. Theo xác nhận người dùng, giữ nguyên toàn bộ giá và CKTM hiện có, bao gồm mức riêng Y tế/GD/Sở ban ngành. Giá hiện hành đã VAT vẫn là 550.000 / 3.300.000 / 6.600.000đ; các thông số không được thay thế trong ảnh giữ dữ liệu cũ.
 - FiberEco1 ghi Không phân cấp là chương trình giảm đã hết: luôn dùng giá hiện hành 320.000 / 1.920.000 / 3.840.000đ trước VAT, kể cả khi đang chọn chế độ Phân cấp, Y tế hoặc DN MTL. Bảng và báo giá ghi rõ giá hiện hành. Không dùng các ô giảm cũ N17/U17.
 - FiberOn3 giữ từng giá nguồn: tháng 1.727.272,727…đ; kỳ 7 tháng 15.000.000đ; kỳ 14 tháng 30.000.000đ, trước VAT. Không tự sửa thành 6/12 lần giá tháng. Giá riêng Y tế giữ các ô L51/M51/N51 theo nguồn.
 - IP tĩnh mua thêm cộng một lần vào báo giá, không nhân số tháng hoặc số phiên.

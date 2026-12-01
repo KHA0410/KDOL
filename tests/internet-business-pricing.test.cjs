@@ -12,6 +12,41 @@ const columns = {
 };
 const periods = ['monthly', 'half', 'annual'];
 
+test('new Xtra1.5 prices include VAT exactly once, while Xtra2 keeps its existing prices and discounts', () => {
+    const app = loadPricing(), state = app.state;
+    const xtra15 = state.internetBusinessCatalog.plans.find(plan => plan.name === 'FiberXtra1.5');
+    const xtra2 = state.internetBusinessCatalog.plans.find(plan => plan.name === 'FiberXtra2');
+    assert.equal(xtra15.domesticMbps, 400);
+    assert.equal(xtra15.ipv4, 'IP động');
+    assert.equal(xtra15.internationalMbps, null);
+    assert.equal(xtra15.technology, 'XGSPON');
+    assert.equal(xtra2.domesticMbps, 500);
+    assert.equal(xtra2.technology, 'XGSPON');
+    assert.deepEqual(JSON.parse(JSON.stringify(xtra2.prices)), {
+        retail: { monthly: 500000, half: 3000000, annual: 6000000 },
+        delegated: { monthly: 375000, half: 2250000, annual: 4500000 },
+        health: { monthly: 250000, half: 1500000, annual: 3000000 }
+    });
+    for (const scheme of ['retail', 'delegated', 'health', 'mtl']) {
+        state.businessInternetScheme = scheme;
+        for (const [period, gross] of [['monthly', 350000], ['half', 2100000], ['annual', 4200000]]) {
+            state.businessInternetPeriod = period;
+            assert.equal(state.getBusinessInternetScheme(xtra15), 'retail');
+            assert.equal(state.calculateBusinessInternetTotal(xtra15), gross);
+            state.executeBusinessInternetCopy(xtra15);
+            assert.equal(app.copied().includes('Công nghệ: XGSPON'), false);
+            assert.ok(app.copied().includes('IPv6: 01 subnet/56 LAN tĩnh'));
+        }
+    }
+    const catalog = require('../quotation-catalog.js').build([], { KDOL_INTERNET_BUSINESS: state.internetBusinessCatalog });
+    const choices = catalog.filter(plan => plan.label.startsWith('FiberXtra1.5 –'));
+    assert.equal(choices.length, 3);
+    const core = require('../quotation-core.js');
+    assert.deepEqual(choices.map(plan => core.calculateLine(plan).gross), [350000, 2100000, 4200000]);
+    assert.ok(choices.every(plan => plan.note.includes('subnet/56') && !plan.note.includes('XGSPON') && !plan.note.includes('Không áp dụng CKTM')));
+    assert.ok(catalog.filter(plan => plan.label.startsWith('FiberXtra2 –')).every(plan => plan.note.includes('500 Mbps')));
+});
+
 function fraction(value) {
     const [mantissa, exponent = '0'] = String(value).toLowerCase().split('e');
     const decimal = mantissa.split('.')[1]?.length || 0;
@@ -22,24 +57,25 @@ function fraction(value) {
 }
 
 function sourcePrice(plan, scheme, period) {
+    if (plan.name === 'FiberXtra1.5') return scheme === 'retail' ? { monthly: 350000, half: 2100000, annual: 4200000 }[period] / 1.1 : null;
     const col = columns[plan.family][scheme]?.[periods.indexOf(period)];
     return col ? source[col + plan.sourceRow] ?? null : null;
 }
 
-test('business catalog matches all 36 Excel configurations, price cells and latest speeds without rounding', () => {
+test('business catalog retains the 36 Excel configurations alongside the new Xtra image policy', () => {
     const { state } = loadPricing(), catalog = state.internetBusinessCatalog;
-    assert.equal(catalog.plans.length, 36);
-    assert.equal(new Set(catalog.plans.map(plan => plan.id)).size, 36);
+    assert.equal(catalog.plans.length, 37);
+    assert.equal(new Set(catalog.plans.map(plan => plan.id)).size, 37);
     assert.equal(catalog.plans.filter(plan => plan.discontinued).length, 6);
     assert.equal(catalog.setupPrice, 272727);
-    for (const plan of catalog.plans) {
+    for (const plan of catalog.plans.filter(plan => plan.sourceRow !== null)) {
         assert.ok(plan.name === source['B' + plan.sourceRow].trim() || plan.sourceRow === 42);
         for (const [scheme, cols] of Object.entries(columns[plan.family])) for (const [i, period] of periods.entries()) {
             const price = source[cols[i] + plan.sourceRow];
             assert.equal(plan.prices[scheme][period], price === undefined ? null : Number(price));
         }
         const col = { xtra: 'D', eco: 'E', wifi: 'D', on: 'F', multi: 'C' }[plan.family];
-        assert.equal(plan.latestSpeed, source[col + plan.sourceRow]);
+        assert.equal(plan.latestSpeed, plan.name === 'FiberXtra2' ? '500' : source[col + plan.sourceRow]);
         assert.equal(plan.domesticMbps, Number(plan.latestSpeed.split('/')[0]));
         if (plan.latestSpeed.includes('/')) assert.equal(plan.internationalMbps, Number(plan.latestSpeed.split('/')[1]));
     }
@@ -60,7 +96,7 @@ test('business totals and copied quotes use fixed VAT 10% independently of other
             state.businessInternetScheme = scheme; state.businessInternetPeriod = period;
             state.vatRate = vat; state.includeBusinessInternetSetup = setup;
             assert.equal(state.businessInternetVat, 10);
-            const effective = plan.sourceRow === 17 ? 'retail' : scheme;
+            const effective = plan.currentPriceOnly ? 'retail' : scheme;
             const raw = sourcePrice(plan, effective, period);
             if (raw === null || (plan.sourceRow === 42 && period === 'monthly')) {
                 assert.equal(state.getBusinessInternetBase(plan), null);
@@ -112,15 +148,15 @@ test('FiberEco1 always uses current price, FiberOn3 keeps source long-period pri
 test('business filtering hides six discontinued plans, blocks their quotes, and resets independently from family Internet', () => {
     const app = loadPricing(), state = app.state;
     assert.equal(state.activeInternetTab, 'home');
-    assert.equal(state.businessInternetSections.flatMap(group => group.plans).length, 30);
+    assert.equal(state.businessInternetSections.flatMap(group => group.plans).length, 31);
     state.businessInternetQuery = 'fiberxtra';
-    assert.equal(state.businessInternetSections.flatMap(group => group.plans).length, 5);
-    state.businessInternetShowStopped = true;
     assert.equal(state.businessInternetSections.flatMap(group => group.plans).length, 6);
+    state.businessInternetShowStopped = true;
+    assert.equal(state.businessInternetSections.flatMap(group => group.plans).length, 7);
     for (const plan of state.internetBusinessCatalog.plans.filter(plan => plan.discontinued)) {
         state.executeBusinessInternetCopy(plan); assert.equal(app.copied(), '');
     }
-    state.businessInternetQuery = ''; assert.equal(state.businessInternetSections.flatMap(group => group.plans).length, 36);
+    state.businessInternetQuery = ''; assert.equal(state.businessInternetSections.flatMap(group => group.plans).length, 37);
     state.internetMonths = 6; state.activeInternetRegion = 'nt';
     state.activeInternetTab = 'business'; state.businessInternetPeriod = 'annual';
     state.activeInternetTab = 'home'; assert.equal(state.internetMonths, 6); assert.equal(state.activeInternetRegion, 'nt');
@@ -142,7 +178,7 @@ test('static IP purchases are charged once at their independent tariff, with set
         assert.equal(state.businessIpSubtotal, ip);
         for (const plan of plans) for (const scheme of ['retail', 'delegated', 'health', 'mtl']) for (const period of periods) {
             state.businessInternetScheme = scheme; state.businessInternetPeriod = period;
-            const raw = sourcePrice(plan, plan.sourceRow === 17 ? 'retail' : scheme, period);
+            const raw = sourcePrice(plan, plan.currentPriceOnly ? 'retail' : scheme, period);
             if (raw === null || (plan.sourceRow === 42 && period === 'monthly')) continue;
             for (const vat of [8, 10]) for (const setup of [false, true]) {
                 state.vatRate = vat; state.includeBusinessInternetSetup = setup;

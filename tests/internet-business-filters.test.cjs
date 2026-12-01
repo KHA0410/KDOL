@@ -9,7 +9,7 @@ test('the five business tags combine minimum speeds, static IP and backup needs 
     const { state } = loadPricing();
     const original = JSON.stringify(state.internetBusinessCatalog);
     assert.deepEqual(Array.from(state.businessInternetFilterDefinitions, filter => filter.label), ['Tốc độ', 'Quốc tế', 'IP tĩnh', 'Mesh', 'Dự phòng']);
-    assert.equal(state.businessInternetFilteredCount, 30);
+    assert.equal(state.businessInternetFilteredCount, 31);
     state.businessInternetFilters = { speed: '500', international: '20', internationalKind: 'committed', ip: 'static', mesh: '', backup: 'mobile' };
     assert.equal(state.businessInternetFilterCount, 4);
     assert.deepEqual(names(state), ['Fiber5', 'Fiber6', 'Fiber7', 'Fiber8']);

@@ -38,7 +38,7 @@
             for (const scheme of business.schemes || []) for (const period of business.periods || []) {
                 const price = plan.prices?.[scheme.id]?.[period.id];
                 add('Internet doanh nghiệp', `${plan.name} – ${scheme.label} – ${plan.termLabels?.[period.id] || period.label}`, price,
-                    { wired: true, note: [plan.latestSpeed ? 'Tốc độ: ' + plan.latestSpeed + ' Mbps' : '', plan.ipv4, plan.policyNote, 'Chưa gồm phí lắp đặt.'].filter(Boolean).join('\n') });
+                    { wired: true, note: [plan.latestSpeed ? 'Tốc độ: ' + plan.latestSpeed + ' Mbps' : '', plan.ipv4, plan.ipv6 ? 'IPv6: ' + plan.ipv6 : '', plan.policyNote, 'Chưa gồm phí lắp đặt.'].filter(Boolean).join('\n') });
             }
         }
         const invoice = sources.KDOL_INVOICE || {};
