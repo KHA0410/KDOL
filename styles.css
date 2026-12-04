@@ -550,6 +550,22 @@
     cursor: pointer;
 }
 
+/* Thông tin Invoice dưới bảng giá; hai nhóm thu gọn độc lập. */
+.kdol-invoice-info { margin-top: 1.5rem; color: #334155; font-size: 1rem; line-height: 1.6; overflow-wrap: anywhere; }
+.kdol-invoice-info > h3 { color: var(--kdol-color-table-heading); font-size: 1.0625rem; font-weight: 700; }
+.kdol-invoice-info-group { border-top: 1px solid var(--kdol-color-border); }
+.kdol-invoice-info-group:last-child { border-bottom: 1px solid var(--kdol-color-border); }
+.kdol-invoice-info-group > summary { padding: 0.75rem 0.25rem; color: var(--kdol-color-primary); font-weight: 700; cursor: pointer; }
+.kdol-invoice-info-group > summary > span { display: inline-block; margin-left: 0.5rem; color: #64748b; font-size: 0.875rem; font-weight: 400; }
+.kdol-invoice-info-group > summary:hover { background: var(--kdol-color-surface-muted); }
+.kdol-invoice-info-group > summary:focus-visible { outline: 2px solid var(--kdol-color-primary); outline-offset: -2px; border-radius: var(--kdol-radius-sm); }
+.kdol-invoice-info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1.25rem 1.5rem; padding: 0.25rem 0.25rem 1.25rem; }
+.kdol-invoice-info-benefits { display: grid; gap: 1.25rem; padding: 0.25rem 0.25rem 1.25rem; }
+.kdol-invoice-info h4 { margin-bottom: 0.375rem; color: var(--kdol-color-table-heading); font-weight: 700; }
+.kdol-invoice-info ul { padding-left: 1.25rem; list-style: disc; }
+.kdol-invoice-info li + li { margin-top: 0.375rem; }
+.kdol-invoice-info-note { margin-top: 0.5rem; padding-left: 0.75rem; border-left: 2px solid var(--kdol-color-condition); color: var(--kdol-color-condition); font-size: 0.875rem; }
+
 /* eContract: tên/đơn giá bên trái, số lượng bên phải; chi tiết mở khi cần. */
 .kdol-addon-caption { color: #64748b; font-size: 0.6875rem; line-height: 1rem; font-weight: 400; }
 .kdol-addon-list { margin-top: 0.625rem; overflow: hidden; border: 1px solid var(--kdol-color-border-light); border-radius: var(--kdol-radius-md); background: var(--kdol-color-surface); }

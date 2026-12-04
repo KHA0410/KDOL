@@ -40,7 +40,7 @@
     <script src="fiber-renewal-data.js?v=20261118-3"></script>
     <script src="address-regions.js?v=20261118-2"></script>
     <script src="address-search.js?v=20261118-4"></script>
-    <link rel="stylesheet" href="styles.css?v=20261127-1">
+    <link rel="stylesheet" href="styles.css?v=20261204-invoice-info">
 </head>
 <body class="bg-gray-100 h-screen flex flex-col font-sans">
     <div id="app" v-cloak class="flex flex-col h-full overflow-hidden" @click="dismissCalculatorPrice">
@@ -949,6 +949,88 @@
                             </div>
                         </div>
                     </div>
+
+                    <section v-if="activeHddtMainTab === 'invoice' && activeInvoiceSubTab === 'invoice_new'" class="kdol-invoice-info" aria-labelledby="invoice-info-title">
+                        <h3 id="invoice-info-title">Tính năng &amp; lợi ích VNPT Invoice</h3>
+                        <details class="kdol-invoice-info-group">
+                            <summary>Tính năng cơ bản <span>6 nhóm chức năng</span></summary>
+                            <div class="kdol-invoice-info-grid">
+                                <article>
+                                    <h4>Quản lý danh mục</h4>
+                                    <ul>
+                                        <li><strong>Khách hàng:</strong> Lưu tên công ty, mã số thuế, địa chỉ và mã định danh trên hệ thống, giúp tìm kiếm và quản lý nhanh chóng.</li>
+                                        <li><strong>Hàng hóa, dịch vụ:</strong> Quản lý chủng loại hàng hóa, đơn giá và số lượng.</li>
+                                    </ul>
+                                </article>
+                                <article>
+                                    <h4>Quản lý đăng ký phát hành</h4>
+                                    <ul>
+                                        <li>Khởi tạo trực tiếp quyết định phát hành, thông báo phát hành và các mẫu hóa đơn trên hệ thống.</li>
+                                        <li>Khi kết nối với hệ thống quản lý tập trung của Tổng cục Thuế, đơn vị thực hiện toàn bộ thủ tục bằng phương thức điện tử.</li>
+                                    </ul>
+                                </article>
+                                <article>
+                                    <h4>Quản lý hóa đơn</h4>
+                                    <ul>
+                                        <li>Phát hành theo từng giao dịch nhỏ lẻ hoặc theo lô số lượng lớn tại thời điểm quy định.</li>
+                                        <li>Tra cứu, tìm kiếm và theo dõi hóa đơn mới tạo lập hoặc đã phát hành.</li>
+                                    </ul>
+                                </article>
+                                <article>
+                                    <h4>Xử lý hóa đơn</h4>
+                                    <ul>
+                                        <li>Thay thế, điều chỉnh tăng/giảm, điều chỉnh thông tin và hủy hóa đơn trực tiếp trên hệ thống.</li>
+                                        <li>Liên kết các hóa đơn liên quan và báo cáo thống kê chi tiết quá trình xử lý từng hóa đơn.</li>
+                                    </ul>
+                                </article>
+                                <article>
+                                    <h4>Thống kê, báo cáo</h4>
+                                    <ul>
+                                        <li>Tổng hợp hóa đơn phát hành theo ngày, tháng, năm.</li>
+                                        <li>Xuất báo cáo tình hình sử dụng hóa đơn và bảng kê hóa đơn bán ra.</li>
+                                        <li>Hỗ trợ báo cáo tùy biến theo yêu cầu riêng của khách hàng.</li>
+                                    </ul>
+                                    <p class="kdol-invoice-info-note"><strong>Lưu ý:</strong> Báo cáo tùy biến có phát sinh thêm chi phí và cần khảo sát trước khi thực hiện.</p>
+                                </article>
+                                <article>
+                                    <h4>Quản trị hệ thống</h4>
+                                    <ul>
+                                        <li>Quản lý và cấu hình hệ thống chung.</li>
+                                        <li>Quản lý người dùng, khởi tạo tài khoản và phân quyền chi tiết theo từng chức năng, giúp kiểm soát công việc và trách nhiệm của từng nhân viên.</li>
+                                    </ul>
+                                </article>
+                            </div>
+                        </details>
+                        <details class="kdol-invoice-info-group">
+                            <summary>Lợi ích thiết thực <span>3 nhóm lợi ích</span></summary>
+                            <div class="kdol-invoice-info-benefits">
+                                <article>
+                                    <h4>Tiết kiệm chi phí &amp; bảo vệ môi trường</h4>
+                                    <ul>
+                                        <li>Cắt giảm chi phí mua phôi, in ấn, giấy mực, góp phần bảo vệ môi trường.</li>
+                                        <li>Giảm chi phí nhân công và số lượng nhân sự tham gia phát hành hóa đơn.</li>
+                                        <li>Loại bỏ chi phí chuyển phát hóa đơn giấy nhờ phát hành và phân phối tự động, nhanh chóng trên hệ thống.</li>
+                                        <li><strong>Tiết kiệm chi phí lưu trữ:</strong> Không cần đầu tư kho bãi chống cháy, chống ẩm hay bảo vệ. VNPT chịu trách nhiệm lưu trữ đạt tiêu chuẩn quốc tế và <strong>miễn phí 10 năm cho mỗi hóa đơn.</strong></li>
+                                    </ul>
+                                </article>
+                                <article>
+                                    <h4>Tối ưu báo cáo &amp; tra cứu hậu kiểm</h4>
+                                    <ul>
+                                        <li>Tiết kiệm chi phí in ấn và thời gian tìm kiếm.</li>
+                                        <li>Tự động lập báo cáo theo kỳ ngày/tháng/năm hoặc tùy chỉnh theo nhu cầu.</li>
+                                        <li>Tra cứu phục vụ hậu kiểm chỉ với một vài dữ liệu cơ bản, giảm công sức quản lý và sắp xếp hồ sơ giấy.</li>
+                                    </ul>
+                                </article>
+                                <article>
+                                    <h4>Tinh gọn bộ máy vận hành</h4>
+                                    <ul>
+                                        <li>Tiết kiệm nhân lực triển khai, giúp bộ máy quản trị tinh gọn và hoạt động nhanh chóng hơn.</li>
+                                        <li>Phân giao công việc rõ ràng, đúng trách nhiệm đến từng nhân viên.</li>
+                                    </ul>
+                                </article>
+                            </div>
+                        </details>
+                    </section>
 
                     <!-- TAB 2: VNPT INVOICE-INBOT (HÓA ĐƠN ĐẦU VÀO - PHÍ KHỞI TẠO 300.000đ) -->
                     <div v-if="activeHddtMainTab === 'inbot'">
