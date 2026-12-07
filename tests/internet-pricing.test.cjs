@@ -22,7 +22,7 @@ test('Internet source retains Home Cam metadata and prices independently of sale
     const original = JSON.stringify(app.data.plans);
     await state.fetchData();
     const loaded = state.internetData.flatMap(group => group.plans);
-    assert.equal(loaded.length, app.data.plans.length + 10);
+    assert.equal(loaded.length, app.data.plans.length + 13);
     for (const plan of app.data.plans) {
         const actual = loaded.find(item => item.id === plan.id);
         assert.equal(actual.price, plan.price);
@@ -149,7 +149,10 @@ test('requested Excel additions have exact regional availability, features, colu
         assert.equal(Number(vip.variants['1mesh'].price), region === 'noi' ? 400000 : 360000);
     }
     state.activeInternetRegion = 'nt';
-    for (const name of ['Home Slay', 'Home Slay_M', 'Home Slay_F']) assert.equal(state.internetMatrixRows.some(row => row.name === name), false);
+    for (const name of ['Home Slay', 'Home Slay_M']) assert.equal(state.internetMatrixRows.filter(row => row.name === name).length, 1);
+    assert.equal(state.internetMatrixRows.filter(row => row.name === 'Home Slay_F').length, 1);
+    assert.deepEqual(Array.from(state.internetMatrixRows.slice(0, 4), row => row.name),
+        ['Home 1_M', 'Home Slay', 'Home Slay_M', 'Home Slay_F']);
     const loaded = state.internetData.flatMap(group => group.plans);
     for (const plan of app.data.plans) {
         const actual = loaded.find(item => item.id === plan.id);
@@ -167,8 +170,11 @@ test('updated promotion source preserves all prices while correcting speeds and 
     const original = JSON.stringify(app.data.plans);
     await state.fetchData();
     const expected = [
-        ['noi', 'Home Slay_M', '300ULM', 'none', '1 Mesh hoặc MyTV(S1/S2)', [210000, 630000, 1260000, 2520000]],
+        ['noi', 'Home Slay_M', '300ULM', '1mesh', '1 Mesh', [210000, 630000, 1260000, 2520000]],
+        ['nt', 'Home Slay_M', '300ULM', '1mesh', '1 Mesh', [210000, 630000, 1260000, 2520000]],
+        ['nt', 'Home Slay', '300ULM', 'none', '_', [200000, 600000, 1200000, 2400000]],
         ['noi', 'Home Slay_F', '300ULM', '1mesh', '1 Mesh · 1 Camera Indoor(1 ngày)', [215000, 645000, 1290000, 2580000]],
+        ['nt', 'Home Slay_F', '300ULM', '1mesh', '1 Mesh · 1 Camera Indoor(1 ngày)', [215000, 645000, 1290000, 2580000]],
         ['nt', 'Home 1_M', '300Mbps', '1mesh', '1 Mesh', [195000, 585000, 1170000, 2340000]],
         ['nt', 'HomeTV_B', '300Mbps', 'none', 'MyTV(S1/S2)', [195000, 585000, 1170000, 2340000]]
     ];
@@ -203,7 +209,7 @@ test('Internet supplements avoid duplicates, preserve server prices and apply on
     for (let i = 0; i < 2; i++) {
         await state.fetchData();
         const loaded = state.internetData.flatMap(group => group.plans);
-        assert.equal(loaded.length, 10);
+        assert.equal(loaded.length, 13);
         assert.equal(loaded.filter(plan => plan.id === 'server-cam-canh').length, 1);
         assert.equal(loaded.some(plan => plan.id === 'internet-nt-cam-canh'), false);
         assert.equal(loaded.find(plan => plan.id === 'server-cam-canh').price, 196000);

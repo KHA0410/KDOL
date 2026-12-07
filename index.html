@@ -3113,8 +3113,7 @@
                             const key = `${bundle}_${plan.duration_text}`;
                             if (!rows.has(key)) rows.set(key, { key, bundle, ...this.splitInternetPlanLabel(plan.duration_text), variants: {}, promotion: false });
                             const row = rows.get(key);
-                            const defaultPromotion = /^KM:/i.test(plan.note || '') && row.name === 'Home Slay_M';
-                            const displayConfiguration = configurationOverrides.get(row.name.replace(/\s+/g, ' ').toLocaleLowerCase('vi')) || (defaultPromotion ? 'none' : configuration);
+                            const displayConfiguration = configurationOverrides.get(row.name.replace(/\s+/g, ' ').toLocaleLowerCase('vi')) || configuration;
                             row.variants[displayConfiguration] = plan;
                             if (/^KM:/i.test(plan.note || '') || promotionNames.has(row.name.replace(/\s+/g, ' ').toLocaleLowerCase('vi'))) row.promotion = true;
                         });
@@ -4325,7 +4324,7 @@
                     const filters = this.internetFilters;
                     if (filters.speed && !(this.getInternetSpeedMbps(row.speed) >= Number(filters.speed))) return false;
                     const note = plan.note || '';
-                    // Home Slay_M cho chọn Mesh hoặc MyTV, không gồm đồng thời cả hai.
+                    // Các thành phần nối bằng "hoặc" là lựa chọn thay thế nhau.
                     const alternatives = note.split(/\s+hoặc\s+/i);
                     if (alternatives.length > 1 && /\bMesh\b/i.test(alternatives[0]) && !/MyTV/i.test(alternatives[0])
                         && alternatives.slice(1).some(choice => /MyTV/i.test(choice))) {

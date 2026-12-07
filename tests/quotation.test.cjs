@@ -270,7 +270,18 @@ test('package chooser applies current local corrections and excludes all discont
     const plans = catalog.build(readPlans(['internet', 'invoice']), sandbox.window);
     assert.ok(plans.length > 300);
     assert.ok(plans.every(plan => Number.isFinite(plan.unitPrice)));
-    assert.equal(plans.some(plan => /HomeTV_B|Home Slay_M|Home Cam Sành|Home Cam Mật/.test(plan.label)), false);
+    assert.equal(plans.some(plan => /HomeTV_B|Home Cam Sành|Home Cam Mật/.test(plan.label)), false);
+    for (const region of ['Nội thành', 'Ngoại thành']) {
+        for (const [name, price] of [['Home Slay', 200000], ['Home Slay_M', 210000], ['Home Slay_F', 215000]]) {
+            const plan = plans.find(plan => plan.label.startsWith(name + ' (') && plan.label.includes(region) && /1 tháng$/.test(plan.label));
+            assert.ok(plan, `${name}: ${region}`);
+            assert.equal(plan.unitPrice, price);
+            if (name === 'Home Slay_M') {
+                assert.match(plan.note, /1 Mesh/);
+                assert.doesNotMatch(plan.note, /MyTV|hoặc/i);
+            }
+        }
+    }
     assert.equal(plans.some(plan => plan.service === 'Truyền hình MyTV' && /^MyTV S\d? –/.test(plan.label)), false);
     assert.ok(plans.some(plan => plan.label.includes('HomeTV 1')));
     assert.ok(plans.some(plan => plan.label.includes('Home Slay_F')));

@@ -7,8 +7,8 @@
 window.KDOL_INTERNET = {
     // Dừng phát triển mới từ 01/12/2026 theo văn bản người dùng cung cấp.
     discontinuedPlanNames: ['HomeTV_B', 'HomeTV Slay', 'HomeTV Slay (TP.HCM)', 'Home Cam Mật', 'Home Cam Sành'],
-    configurationOverrides: { 'Home Slay_F': '1mesh', 'Home Cam Sành': '1mesh' },
-    priorityPlanNames: ['Home Slay', 'Home Slay_M', 'Home Slay_F'],
+    configurationOverrides: { 'Home Slay_M': '1mesh', 'Home Slay_F': '1mesh', 'Home Cam Sành': '1mesh' },
+    priorityPlanNames: ['Home 1_M', 'Home Slay', 'Home Slay_M', 'Home Slay_F'],
     promotionPlanNames: ['Home Slay', 'Home Cam Canh', 'Home Cam Sành', 'Home Cam Mật'],
     planSortOverrides: {
         'Home X': { bundle: 'home', order: 1, colorBundle: 'home' },
@@ -22,7 +22,7 @@ window.KDOL_INTERNET = {
         'HomeTV VIP 3': { duration_text: 'HomeTV VIP 3 (1Gbps)' },
         'Home Slay_M': {
             duration_text: 'Home Slay_M (300ULM)',
-            note: 'KM: 300ULM + 1 Mesh 6 hoặc 1 App MyTV'
+            note: 'KM: 300ULM + 1 Mesh 6'
         },
         'Home Slay_F': {
             duration_text: 'Home Slay_F (300ULM)',
@@ -31,6 +31,12 @@ window.KDOL_INTERNET = {
         'HomeTV_B': { note: 'KM: 300Mbps + MyTV S1 (App) hoặc MyTV S2 (App)' }
     },
     supplementalPlans: [
+        { id: 'internet-nt-home-slay', service_id: 'internet', plan_group: 'nt_home_none', group_name: 'Chỉ Internet Ngoại thành',
+            duration_text: 'Home Slay (300ULM)', price: 200000, note: '_' },
+        { id: 'internet-nt-home-slay-m', service_id: 'internet', plan_group: 'nt_home_1mesh', group_name: 'Chỉ Internet Ngoại thành',
+            duration_text: 'Home Slay_M (300ULM)', price: 210000, note: 'KM: 300ULM + 1 Mesh 6' },
+        { id: 'internet-nt-home-slay-f', service_id: 'internet', plan_group: 'nt_cam_none', group_name: 'Kèm Camera Ngoại thành',
+            duration_text: 'Home Slay_F (300ULM)', price: 215000, note: 'KM: 300ULM + 1 Mesh 6 + 1 Camera Indoor + Cloud 1 ngày' },
         { id: 'internet-nt-cam-canh', service_id: 'internet', plan_group: 'nt_cam_none', group_name: 'Kèm Camera Ngoại thành',
             duration_text: 'Home Cam Canh (300Mbps)', price: 195000, note: '01 Camera Indoor và Cloud (1 ngày)' },
         { id: 'internet-noi-cam-canh', service_id: 'internet', plan_group: 'noi_cam_none', group_name: 'Kèm Camera Nội thành',

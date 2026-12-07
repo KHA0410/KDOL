@@ -53,7 +53,8 @@ test('300 Mbps Internet matches the same region and monthly configuration, indep
     assert.equal(state.selectedInternetComparison.monthlyPrice, 200000);
     assert.equal(provider(state, 'viettel')[0].monthlyPrice, 235000);
     state.activeInternetRegion = 'nt';
-    assert.equal(state.selectedInternetComparison.id, state.internetComparisonOptions[0].id);
+    assert.equal(state.selectedInternetComparison.name, 'Home Slay');
+    assert.equal(state.selectedInternetComparison.monthlyPrice, 200000);
     select(state, 'Home Cam Canh');
     assert.deepEqual(sourceCells(provider(state, 'viettel')), ['K4']);
     assert.deepEqual(sourceCells(provider(state, 'fpt')), ['J21']);
@@ -116,19 +117,28 @@ test('compact component labels preserve Mesh uncertainty, TV extras, upload and 
     assert.ok(components(select(state, 'Home Cam Canh')).includes('Camera · Cloud 1 ngày'));
 });
 
-test('a bundle offering Mesh or discontinued MyTV cannot supply comparison prices under any filter', async () => {
+test('Home Slay_M supplies one Mesh comparison option without TV in both regions', async () => {
     const state = await loadInternet();
     const original = JSON.stringify(state.internetData);
-    const options = state.internetComparisonOptions.filter(option => option.name === 'Home Slay_M');
-    assert.equal(options.length, 0);
-    assert.equal(state.internetMatrixRows.some(row => row.name === 'Home Slay_M'), false);
-    state.internetFilters.mytv = 'yes';
-    assert.equal(state.internetComparisonOptions.filter(option => option.name === 'Home Slay_M').length, 0);
-    state.internetFilters.mesh = '1';
-    assert.equal(state.internetComparisonOptions.some(option => option.name === 'Home Slay_M'), false);
-    state.internetFilters.speed = '9999';
-    assert.equal(state.selectedInternetComparison, null);
-    assert.ok(state.internetComparisonGroups.every(group => group.plans.length === 0));
+    for (const region of ['noi', 'nt']) {
+        state.activeInternetRegion = region;
+        state.resetInternetFilters();
+        const options = state.internetComparisonOptions.filter(option => option.name === 'Home Slay_M');
+        assert.equal(options.length, 1);
+        assert.equal(options[0].meshCount, 1);
+        assert.equal(options[0].tv, false);
+        assert.equal(options[0].monthlyPrice, 210000);
+        assert.equal(state.internetMatrixRows.some(row => row.name === 'Home Slay_M'), true);
+        state.internetFilters.mytv = 'yes';
+        assert.equal(state.internetComparisonOptions.filter(option => option.name === 'Home Slay_M').length, 0);
+        state.internetFilters.mesh = '1';
+        assert.equal(state.internetComparisonOptions.some(option => option.name === 'Home Slay_M'), false);
+        state.internetFilters.mytv = 'no';
+        assert.equal(state.internetComparisonOptions.some(option => option.name === 'Home Slay_M'), true);
+        state.internetFilters.speed = '9999';
+        assert.equal(state.selectedInternetComparison, null);
+        assert.ok(state.internetComparisonGroups.every(group => group.plans.length === 0));
+    }
     assert.equal(JSON.stringify(state.internetData), original);
 });
 
@@ -145,7 +155,8 @@ test('plan picker lists unique names while separate component choices preserve c
     assert.equal(state.selectedInternetComparisonPlan.id, home2.id);
     assert.deepEqual(sourceCells(provider(state, 'viettel')), ['E9']);
     const slay = state.internetComparisonPlans.find(plan => plan.name === 'Home Slay_M');
-    assert.equal(slay, undefined);
+    assert.ok(slay);
+    assert.deepEqual(Array.from(slay.variants, option => option.meshCount), [1]);
     const sanh = state.internetComparisonPlans.find(plan => plan.name === 'Home Cam Sành');
     assert.equal(sanh, undefined);
     state.internetFilters.mesh = '2';
@@ -157,7 +168,7 @@ test('discontinued bundles are removed from Internet and comparison lists in eit
     for (const region of ['noi', 'nt']) {
         state.activeInternetRegion = region;
         for (const row of state.internetAllMatrixRows) {
-            const discontinued = ['HomeTV_B', 'Home Slay_M', 'Home Cam Mật', 'Home Cam Sành'].includes(row.name);
+            const discontinued = ['HomeTV_B', 'Home Cam Mật', 'Home Cam Sành'].includes(row.name);
             assert.equal(row.discontinued, discontinued, row.name);
             if (discontinued) {
                 assert.equal(state.internetMatrixRows.some(option => option.name === row.name), false);

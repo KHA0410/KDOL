@@ -70,16 +70,24 @@ test('MyTV tiers include mobile bundles and camera filters use actual benefits',
     assert.deepEqual(names(state.internetMatrixRows), ['Home Cam 1', 'Home Cam 2', 'Home Cam 3']);
 });
 
-test('Home Slay_M stays removed under both Mesh and MyTV filters', async () => {
+test('Home Slay_M is sold with one Mesh and no MyTV in both regions', async () => {
     const state = await loadInternet();
-    state.internetFilters.mesh = '1';
-    state.internetFilters.mytv = 'no';
-    assert.equal(names(state.internetMatrixRows).includes('Home Slay_M'), false);
-    state.internetFilters.mesh = '0';
-    state.internetFilters.mytv = 'yes';
-    assert.equal(names(state.internetMatrixRows).includes('Home Slay_M'), false);
-    state.internetFilters.mesh = '1';
-    assert.equal(names(state.internetMatrixRows).includes('Home Slay_M'), false);
+    for (const region of ['noi', 'nt']) {
+        state.activeInternetRegion = region;
+        state.internetFilters.mesh = '1';
+        state.internetFilters.mytv = 'no';
+        const row = state.internetMatrixRows.find(row => row.name === 'Home Slay_M');
+        assert.ok(row);
+        assert.deepEqual(Object.keys(row.variants), ['1mesh']);
+        assert.equal(row.benefits, '1 Mesh');
+        assert.doesNotMatch(row.benefitsFull, /MyTV|hoặc/i);
+        state.internetFilters.mesh = '0';
+        assert.equal(names(state.internetMatrixRows).includes('Home Slay_M'), false);
+        state.internetFilters.mytv = 'yes';
+        assert.equal(names(state.internetMatrixRows).includes('Home Slay_M'), false);
+        state.internetFilters.mesh = '1';
+        assert.equal(names(state.internetMatrixRows).includes('Home Slay_M'), false);
+    }
 });
 
 test('region changes preserve customer needs and resetting restores all regional prices', async () => {

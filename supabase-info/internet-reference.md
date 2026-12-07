@@ -2,7 +2,7 @@
 
 ## Dừng phát triển mới từ 01/12/2026
 
-Theo ảnh văn bản người dùng cung cấp và yêu cầu mới nhất, bỏ khỏi danh sách Internet các gói có thành phần MyTV S/S1/S2, gồm HomeTV_B, HomeTV Slay (TP.HCM), Home Cam Mật, Home Cam Sành và Home Slay_M. Áp dụng ở mọi kỳ thanh toán, bộ lọc và khu vực; không xuất hiện trong so sánh giá hoặc bảng Internet + Di động. Không thay giá lưu trong Supabase/CSV.
+Theo ảnh văn bản người dùng cung cấp, bỏ khỏi danh sách Internet các gói có thành phần MyTV S/S1/S2, gồm HomeTV_B, HomeTV Slay (TP.HCM), Home Cam Mật và Home Cam Sành. Home Slay_M đã được khôi phục theo xác nhận ngày 07/12/2026 vì chỉ còn Mesh, không có MyTV. Các gói dừng bán bị ẩn ở mọi kỳ thanh toán, bộ lọc và khu vực; không xuất hiện trong so sánh giá hoặc bảng Internet + Di động. Không thay giá lưu trong Supabase/CSV.
 
 Trong mục Truyền hình, MyTV S/S1/S2 vẫn giữ thông tin tra cứu và chữ **Dừng bán**, kèm chú thích hiệu lực 01/12/2026; mặc định ẩn, tích **Hiện gói dừng bán** để xem lại. Tìm kênh vẫn tuân theo ô tích này; khi ẩn lại, phần chi tiết chỉ hiển thị gói đang hiện. Mở lại dịch vụ MyTV đặt lại trạng thái ẩn. Home Slay thuần Internet, Home Slay_F kèm Camera và các gói MyTV Flexi/Film/VIP tiếp tục hiển thị giá.
 
@@ -16,7 +16,7 @@ Nguồn: ảnh bảng giá do người dùng cung cấp. Cột giá đầu tiên
 | Home Cam Sành | 235.000đ/tháng | 255.000đ/tháng | 1 Mesh, 1 Camera Indoor lưu trữ 1 ngày, MyTV S1 (App) hoặc MyTV S2 (App), theo xác nhận bổ sung của người dùng |
 | Home Cam Mật | 220.000đ/tháng | Không áp dụng | 1 Camera Indoor, Cloud 1 ngày, MyTV App |
 
-Các gói được bổ sung cục bộ qua `internet-data.js`, hiển thị ở bảng Internet phía trên. Theo yêu cầu người dùng, giá Home Slay_F và Home Cam Sành hiển thị ở cột +1 Mesh 6, cột Mặc định để trống, thông qua `configurationOverrides`. Giữ nguyên giá gói vì Mesh đã nằm trong quyền lợi, không tính thêm tiền thiết bị. Home Slay_M vẫn ở cột Mặc định. Home Cam Canh và Home Cam Mật cũng giữ cột Mặc định; không tự tạo giá +2 Mesh.
+Các gói được bổ sung cục bộ qua `internet-data.js`, hiển thị ở bảng Internet phía trên. Giá Home Slay_M, Home Slay_F và Home Cam Sành hiển thị ở cột +1 Mesh, cột Mặc định để trống, thông qua `configurationOverrides`. Giữ nguyên giá gói vì Mesh đã nằm trong quyền lợi, không tính thêm tiền thiết bị. Home Cam Canh và Home Cam Mật giữ cột Mặc định; không tự tạo giá +2 Mesh.
 
 Home Cam Mật chỉ được thêm ở Ngoại thành theo xác nhận người dùng; tốc độ 300 Mbps, không tự tạo giá hoặc quyền lợi cho Nội thành. Gói gồm Camera, Cloud 1 ngày, MyTV(S1/S2) và Family Safe / GreenNet theo xác nhận bổ sung; không có Mesh. Bảng dưới giữ tên Gói Internet + Di động và chỉ có các gói di động như trước.
 
@@ -32,11 +32,15 @@ Chỉ thực hiện ba gói bổ sung và hai đính chính được người d�
 
 | Gói | Nội thành | Ngoại thành | Cột giá | Thành phần |
 | --- | ---: | ---: | --- | --- |
-| Home Slay | 200.000đ/tháng | Không thêm | Mặc định | 300 ULM, Internet lẻ |
+| Home Slay | 200.000đ/tháng | 200.000đ/tháng (bổ sung 07/12/2026) | Mặc định | 300 ULM, Internet lẻ |
 | Home TV One | 255.000đ/tháng | 230.000đ/tháng | Mặc định | 300 Mbps, MyTV Flexi + 1 Camera Indoor, Cloud 1 ngày |
 | Home X | 990.000đ/tháng | 990.000đ/tháng | +1 Mesh 6 | 2.500 Mbps, MyTV nâng cao App + 1 Mesh 6 |
 
-Home Cam Canh sửa Cloud 3 ngày thành 1 ngày ở cả hai khu vực. HomeTV VIP 3 sửa tốc độ hiển thị từ 500 ULM thành 1 Gbps ở cả hai khu vực, giữ giá 400.000/360.000đ và cột +1 Mesh. Các đính chính áp dụng cả dữ liệu máy chủ thông qua cấu hình cục bộ, không thay giá các gói này. Không thêm Home Slay_M hoặc Home Slay_F vào Ngoại thành. Không thêm Family Safe / GreenNet vào Home Slay và Home X khi nguồn không nêu.
+Home Cam Canh sửa Cloud 3 ngày thành 1 ngày ở cả hai khu vực. HomeTV VIP 3 sửa tốc độ hiển thị từ 500 ULM thành 1 Gbps ở cả hai khu vực, giữ giá 400.000/360.000đ và cột +1 Mesh. Các đính chính áp dụng cả dữ liệu máy chủ thông qua cấu hình cục bộ, không thay giá các gói này. Home Slay_M được bổ sung vào Ngoại thành theo xác nhận tiếp theo ngày 07/12/2026. Không thêm Family Safe / GreenNet vào Home Slay và Home X khi nguồn không nêu.
+
+Theo xác nhận bổ sung ngày 07/12/2026, Home Slay_F bán được ở cả Nội thành và Ngoại thành với cùng giá 215.000đ/tháng và cấu hình 300 ULM + 1 Mesh + 1 Camera Indoor, Cloud 1 ngày. Bổ sung bản ghi Ngoại thành trong `internet-data.js`, giữ cột +1 Mesh và cách tính kỳ thanh toán/phí lắp đặt hiện có như Nội thành. Trong bảng Ngoại thành, thứ tự mới nhất là Home 1_M → Home Slay → Home Slay_M → Home Slay_F.
+
+Theo xác nhận mới nhất cùng ngày, tất cả gói Home Slay đều bán ở Nội thành và Ngoại thành với cùng cấu hình và mức giá: Home Slay 200.000đ/tháng (300 ULM, Internet lẻ), Home Slay_M 210.000đ/tháng (300 ULM + 1 Mesh), Home Slay_F 215.000đ/tháng (cấu hình nêu trên). Home Slay_M bỏ hoàn toàn lựa chọn MyTV, được khôi phục trong bảng giá, bộ lọc, so sánh và báo giá; giá nằm ở cột +1 Mesh. Ở Ngoại thành, xếp bốn gói đầu bảng theo thứ tự Home 1_M → Home Slay → Home Slay_M → Home Slay_F; thứ tự Nội thành giữ nguyên.
 
 Theo yêu cầu sắp xếp tiếp theo, Home Slay được đưa vào nhóm Ưu đãi và đứng trước Home Slay_M, Home Slay_F. Home X ở cuối nhóm Home, ngay sau Home 3; Home TV One đứng ngay trước HomeTV 1. `planSortOverrides` chỉ thay vị trí hiển thị, vẫn giữ Home TV One có Camera để tính phí lắp đúng và giữ Home X ở cột +1 Mesh.
 
@@ -83,7 +87,7 @@ Theo bảng mới người dùng yêu cầu cập nhật tốc độ và thành 
 
 - Home Slay_M và Home Slay_F ghi tốc độ `300ULM` theo yêu cầu rút gọn mới nhất, áp dụng qua `planCorrections` vào dữ liệu hiển thị và tooltip. Bộ lọc/so sánh tiếp tục nhận diện tốc độ là 300 Mbps. Cột tích hợp bỏ phần tốc độ lặp lại.
 - HomeTV_B chỉ gồm MyTV S1/S2 (App), không còn lựa chọn Mesh. Cập nhật bộ lọc và cấu hình so sánh thông qua ghi chú đã đính chính; giá vẫn ở cột Mặc định.
-- Home1_M giữ 300 Mbps + 1 Mesh 6. Home Slay_M giữ lựa chọn 1 Mesh 6 **hoặc** MyTV S1/S2 App. Home Slay_F giữ 1 Mesh 6 + 1 Camera Indoor + Cloud 1 ngày.
-- Giá tháng lần lượt Home1_M 195.000đ, HomeTV_B 195.000đ, Home Slay_M 210.000đ, Home Slay_F 215.000đ. Các kỳ 3/6/12–13 tháng khớp bộ tính hiện tại; không đổi giá hoặc khu vực có gói. Không ghi đè dữ liệu nguồn Supabase/CSV.
+- Home1_M giữ 300 Mbps + 1 Mesh 6. Home Slay_M chỉ có 1 Mesh, không có MyTV theo xác nhận mới nhất ngày 07/12/2026. Home Slay_F giữ 1 Mesh 6 + 1 Camera Indoor + Cloud 1 ngày.
+- Giá tháng lần lượt Home1_M 195.000đ, HomeTV_B 195.000đ, Home Slay_M 210.000đ, Home Slay_F 215.000đ. Các kỳ 3/6/12–13 tháng khớp bộ tính hiện tại; giữ giá và mở bán tất cả gói Slay ở cả hai khu vực theo xác nhận mới nhất. Không ghi đè dữ liệu nguồn Supabase/CSV.
 
 Người dùng đã rút lại ảnh Home Cam Canh ghi Cloud 3 ngày / Ngoại thành 200.000đ; tiếp tục dùng Cloud 1 ngày, Ngoại thành 195.000đ và Nội thành 240.000đ như trước ảnh đó.
