@@ -1516,6 +1516,120 @@
                         </div>
                     </template>
                     <p v-else class="kdol-empty-state">Chưa có danh mục eContract.</p>
+                    <details class="kdol-econtract-notes">
+                        <summary>Các chức năng của VNPT eContract</summary>
+                        <ol>
+                            <li>
+                                <h4>Định danh trực tuyến (VNPT eKYC)</h4>
+                                <p>Thay vì phải gặp mặt trực tiếp để đối chiếu giấy tờ, hệ thống sử dụng trí tuệ nhân tạo (AI) để đọc thông tin từ giấy tờ tùy thân (CCCD gắn chip/Hộ chiếu) và đối chiếu sinh trắc học khuôn mặt (Liveness Detection) của người ký theo thời gian thực.</p>
+                            </li>
+                            <li>
+                                <h4>Đàm phán trực tuyến</h4>
+                                <p>Cho phép các bên tham gia bình luận trực tiếp trên từng điều khoản, đề xuất chỉnh sửa, lưu lại lịch sử phiên bản (ai sửa gì, vào lúc nào) ngay trên hệ thống thay vì gửi đi gửi lại nhiều file Word qua email.</p>
+                            </li>
+                            <li>
+                                <h4>Hỗ trợ tất cả các loại hình ký số (CTS) tại Việt Nam</h4>
+                                <p>Hệ thống tích hợp mở, tương thích với mọi định dạng chứng thư số (CTS) như USB Token, SIM CA, SmartCA (ký số từ xa qua điện thoại), HSM của không chỉ VNPT mà cả các nhà cung cấp khác (Viettel, BKAV, FPT, MISA...).</p>
+                            </li>
+                            <li>
+                                <h4>Ký điện tử không cần chữ ký số (CTS)</h4>
+                                <p>Dành cho khách hàng cá nhân không có USB Token hay SmartCA. Hệ thống kết hợp nhiều lớp xác thực như eKYC, mã OTP gửi qua SMS/Email, ghi nhận địa chỉ IP và dấu thời gian để chứng minh ý chí đồng thuận của người ký theo đúng Luật Giao dịch điện tử.</p>
+                            </li>
+                            <li>
+                                <h4>Mã hóa file hợp đồng bằng cặp khóa công khai</h4>
+                                <p>Sử dụng mã hóa bất đối xứng để khóa nội dung file hợp đồng (PDF). Dữ liệu lưu trên máy chủ ở dạng mã hóa; ngay cả quản trị viên hệ thống cũng không thể tự ý mở đọc nếu không có khóa giải mã thuộc về các bên tham gia.</p>
+                            </li>
+                            <li>
+                                <h4>Bảo mật bằng công nghệ Blockchain</h4>
+                                <p>Sau khi hợp đồng ký xong, hệ thống tạo ra một mã băm (Hash) và ghi nhận lên chuỗi khối Blockchain. Dữ liệu trên Blockchain không thể bị xóa hay sửa đổi.</p>
+                            </li>
+                        </ol>
+                    </details>
+                    <details class="kdol-econtract-notes">
+                        <summary>Q&amp;A VNPT eContract (Câu 1 - 13)</summary>
+                        <ol>
+                            <li>
+                                <h4>Các văn bản sau khi được ký sẽ được lưu trên eContract phải không?</h4>
+                                <p>Đúng. KH có thể download thủ công hoặc yêu cầu lưu về server lưu trữ của mình, sẽ tính chi phí tích hợp chức năng này.</p>
+                            </li>
+                            <li>
+                                <h4>Các văn bản được ký này sẽ được lưu bao lâu?</h4>
+                                <p>Đối với KH sẽ được lưu theo thời gian lưu trữ trong gói dịch vụ, quá thời hạn phải mua thêm. Đối với đơn vị CCDV phải lưu HĐ theo quy định của pháp luật.</p>
+                            </li>
+                            <li>
+                                <h4>Khi khởi tạo HĐ, không tìm thấy email của đối tác ở ô thêm mới bên tham gia HĐ?</h4>
+                                <p>Khi tạo HĐgĐT trên hệ thống eContract, thêm các bên tham gia HĐ thì sẽ nhập email của các bên:</p>
+                                <ul>
+                                    <li>Nếu đã tồn tại tài khoản với email đó, thì hệ thống sẽ gửi HĐ đến các bên tham gia.</li>
+                                    <li>Nếu chưa tồn tại tài khoản với email, thì sẽ gửi email mời tham gia đăng ký tài khoản đến đối tác.</li>
+                                </ul>
+                            </li>
+                            <li>
+                                <h4>Làm thế nào để xóa HĐ?</h4>
+                                <ul>
+                                    <li>HĐ ở các trạng thái Bản nháp, Đàm phán và Đã hủy có thể thực hiện xóa HĐ.</li>
+                                    <li>HĐ ở trạng thái Có hiệu lực thì không thể thực hiện xóa hoặc hủy HĐ.</li>
+                                    <li>HĐ ở các trạng thái còn lại (Đồng ý thỏa thuận, Thẩm định, Chờ ký, Cảnh báo, Ký lỗi) thì có thể hủy để chuyển sang trạng thái Đã hủy. Sau đó xóa HĐ (nếu cần).</li>
+                                </ul>
+                            </li>
+                            <li>
+                                <h4>Quy trình đàm phán HĐ là gì? Thẩm định HĐ là gì?</h4>
+                                <ul>
+                                    <li>Quy trình đàm phán HĐ là việc trao đổi, thỏa thuận giữa các bên tham gia HĐ, thể hiện việc đồng ý/từ chối với nội dung các điều khoản của HĐ trước khi thực hiện ký kết.</li>
+                                    <li>Quy trình thẩm định HĐ là việc review, kiểm duyệt nội bộ của các bộ phận thuộc tổ chức.</li>
+                                </ul>
+                            </li>
+                            <li>
+                                <h4>Trong quá trình đàm phán HĐ mà muốn chỉnh lại HĐ theo đàm phán thì làm thế nào?</h4>
+                                <p>Đối với HĐ có đàm phán, một bên tham gia không đồng ý khi đàm phán nội dung HĐ thì bên tạo có thể thay đổi lại file HĐ bằng cách upload file mới.</p>
+                            </li>
+                            <li>
+                                <h4>Khi nào thì bắt đầu và kết thúc quá trình đàm phán HĐ?</h4>
+                                <ul>
+                                    <li>HĐ thuộc loại có đàm phán, sau khi được gửi cho các bên tham gia thì sẽ bắt đầu quá trình đàm phán. Các bên tham gia đọc lại nội dung HĐ và thực hiện đồng ý/từ chối thỏa thuận với nội dung HĐ.</li>
+                                    <li>Nếu có ít nhất một bên đồng ý thỏa thuận, HĐ chuyển từ trạng thái "Đàm phán" sang trạng thái "Đồng ý thỏa thuận".</li>
+                                    <li>Nếu có một bên tham gia từ chối thỏa thuận, HĐ quay trở lại trạng thái "Đàm phán", bên tạo HĐ phải thực hiện upload lại file HĐ mới điều chỉnh và gửi lại cho các bên đối tác tham gia.</li>
+                                    <li>Nếu tất cả các bên tham gia đồng ý thỏa thuận, HĐ chuyển từ trạng thái "Đồng ý thỏa thuận" sang trạng thái "Chờ ký" để các bên thực hiện ký kết.</li>
+                                </ul>
+                            </li>
+                            <li>
+                                <h4>Các thông tin có thể xác minh của chức năng xác minh chữ ký là gì?</h4>
+                                <p><strong>Bước 1: Xác minh</strong></p>
+                                <p>eContract hỗ trợ xác minh các thông tin sau:</p>
+                                <ul>
+                                    <li>Hỗ trợ kiểm tra nội dung file HĐ có bị thay đổi.</li>
+                                    <li>Độ tin cậy của chữ ký (hiện tại chỉ đáp ứng tin cậy với chữ ký điện tử của eContract, ưu tiên phát triển chữ ký số của VNPT trong giai đoạn sau).</li>
+                                    <li>Kiểm tra chữ ký có hợp lệ không (không bị thay đổi thông tin), nếu chữ ký là hợp lệ thì hiển thị các thông tin chữ ký.</li>
+                                </ul>
+                                <p><strong>Bước 2: Đối chiếu thông tin</strong></p>
+                                <p>eContract hỗ trợ so khớp một số thông tin của bên ký với thông tin đăng ký tài khoản tại VNPT eContract.</p>
+                            </li>
+                            <li>
+                                <h4>Thông tin về VNPT CECA (dịch vụ Chứng thực HĐgĐT tích hợp với Bộ Công Thương và VNPT eContract) là đúng hay sai?</h4>
+                                <p>Đúng.</p>
+                            </li>
+                            <li>
+                                <h4>Thời gian lưu trữ HĐgĐT? Nếu KH ngưng dịch vụ thì có thể vào lấy được HĐgĐT không?</h4>
+                                <p>Thời gian lưu trữ HĐ theo số tháng mà KH mua trong gói dịch vụ. KH có thể tải được HĐgĐT khi ngưng sử dụng dịch vụ.</p>
+                            </li>
+                            <li>
+                                <h4>Các user trong hệ thống có nhìn thấy HĐ của nhau không (nếu không phải phạm vi xử lý của họ)?</h4>
+                                <p>Các nhân sự trong tổ chức chỉ thấy các HĐ mình tạo ra hoặc được mời tham gia đàm phán, thẩm định, ký nháy, ký duyệt HĐ.</p>
+                            </li>
+                            <li>
+                                <h4>eContract cho phép ký số được bao nhiêu chữ ký số của các nhà cung cấp khác như Ban cơ yếu chính phủ, BKAV, FPT, ...?</h4>
+                                <p>Đáp ứng được các CKS do Bộ TTTT cấp phép và một số ban chính phủ. Ban cơ yếu đáp ứng được.</p>
+                            </li>
+                            <li>
+                                <h4>Hồ sơ đính kèm: CMT, ĐKKD của KH đính kèm ở vị trí nào?</h4>
+                                <p>KHCN hoặc KHTC sau khi nhập các thông tin đăng ký tài khoản thì phải thực hiện định danh:</p>
+                                <ul>
+                                    <li>KHCN: định danh qua eKYC.</li>
+                                    <li>KHTC: định danh qua upload GPKD.</li>
+                                </ul>
+                            </li>
+                        </ol>
+                    </details>
                 </section>
 
                 <!-- BIÊN LAI ĐIỆN TỬ -->
