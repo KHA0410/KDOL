@@ -12,6 +12,12 @@ ARTIFACTS = ROOT / '.tmp' / 'fiber-library-qa'
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        # Vercel serves the directory page without redirecting to a trailing slash.
+        if self.path.split('?', 1)[0] == '/tracuufiber':
+            self.path = '/tracuufiber/index.html'
+        super().do_GET()
+
     def log_message(self, *_):
         pass
 
@@ -35,6 +41,7 @@ def verify():
                 page.on('request', lambda request: requests.append(request.url))
                 response = page.goto(origin + '/tracuufiber', wait_until='networkidle')
                 assert response.status == 200
+                assert page.url == origin + '/tracuufiber'
                 expect(page.get_by_role('heading', name='Tra cứu thông tin gói Fiber')).to_be_visible()
                 query = page.get_by_role('searchbox', name='Tên gói')
                 rows = page.locator('#fiber-rows tr')
@@ -95,6 +102,10 @@ def verify():
                 page.reload(wait_until='networkidle')
                 expect(rows).to_have_count(50)
                 expect(page.locator('#fiber-empty')).to_be_hidden()
+                for route in ['/tracuufiber/', '/tracuufiber/index.html']:
+                    page.goto(origin + route, wait_until='networkidle')
+                    expect(rows).to_have_count(50)
+                    expect(page.locator('#fiber-error')).to_be_hidden()
                 assert all(url.startswith(origin) for url in requests), requests
                 assert not errors, errors
                 checks.append({'device': device, 'direct_route': 'passed', 'initial_list': 'passed', 'groups_and_combined_filters': 'passed', 'search_and_filter': 'passed', 'pagination': 'passed', 'no_external_requests': True})

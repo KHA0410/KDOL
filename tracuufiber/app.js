@@ -94,7 +94,7 @@
         more.hidden = true;
         status.textContent = 'Đang tải danh mục…';
         try {
-            const response = await fetch('data.json?v=20261208-groups');
+            const response = await fetch('/tracuufiber/data.json?v=20261209-paths');
             if (!response.ok) throw new Error('Catalog unavailable');
             const data = await response.json();
             if (!Array.isArray(data.records) || !data.records.length) throw new Error('Empty catalog');
