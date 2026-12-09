@@ -5,12 +5,70 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { loadPricing } = require('./helpers/pricing.cjs');
 
-const files = ['address-regions.js', 'address-search.js', 'address-data.js'];
+const files = ['address-regions.js', 'address-search.js', 'address-data.js', 'transaction-offices.js'];
 const sandbox = vm.createContext({ window: {} });
 for (const file of files) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), sandbox);
 const catalog = sandbox.window.KDOL_ADDRESSES;
 const engine = sandbox.window.KDOL_ADDRESS_SEARCH;
 const regionRules = sandbox.window.KDOL_ADDRESS_REGIONS;
+const offices = sandbox.window.KDOL_TRANSACTION_OFFICES.records;
+
+test('all 64 supplied offices map to exactly one current HCM ward and retain source hours and links', () => {
+    assert.equal(offices.length, 64);
+    for (const [group, count] of [['main', 12], ['sales', 18], ['binhduong', 24], ['bariavungtau', 10]]) {
+        assert.equal(offices.filter(office => office.group === group).length, count);
+    }
+    for (const office of offices) {
+        const wards = catalog.records.filter(record => engine.officesFor(record, offices).includes(office));
+        assert.equal(wards.length, 1, office.name);
+        assert.equal(wards[0].provinceCode, '29');
+        assert.ok(office.hours);
+        assert.match(office.mapsUrl, /^https:\/\/maps\.app\.goo\.gl\/[a-zA-Z0-9]+$/);
+    }
+    assert.equal(offices.find(office => office.name === 'Vĩnh Phú').hours, 'Đang cập nhật giờ');
+});
+
+test('office suggestions use the current ward and province, never an old ward or similar name', () => {
+    const saiGon = engine.search(catalog.records, 'phuong sai gon')[0];
+    assert.equal(engine.officesFor(saiGon, offices).length, 2);
+    assert.equal(engine.officesFor({ ...saiGon, provinceCode: '01' }, offices).length, 0);
+    assert.equal(engine.officesFor({ ...saiGon, wardName: 'Phường Sài' }, offices).length, 0);
+    const vungTau = engine.search(catalog.records, 'phuong vung tau')[0];
+    assert.equal(engine.officesFor(vungTau, offices)[0].name, 'Trung tâm Vũng Tàu');
+    assert.equal(engine.officesFor(engine.search(catalog.records, 'phuong hoa hung')[0], offices).length, 0);
+});
+
+test('office-address searches identify only documented addresses without assigning an entire road or old ward', () => {
+    const before = JSON.stringify(catalog);
+    for (const query of ['80 nguyen du', '80 Nguyễn Du', '80 nguyen du tphcm']) {
+        const matches = engine.search(catalog.records, query, '', '', offices);
+        assert.equal(matches.length, 1, query);
+        assert.equal(matches[0].wardName, 'Phường Sài Gòn');
+        assert.equal(matches[0].matchedOfficeAddresses.length, 1);
+        assert.equal(matches[0].matchedOfficeAddresses[0].name, 'Điểm giao dịch Nguyễn Du');
+        assert.equal(matches[0].matchedStreets, undefined);
+        assert.equal(matches[0].matchedOrigins.length, matches[0].origins.length);
+    }
+    assert.equal(engine.search(catalog.records, '81 nguyen du', '', '', offices).length, 0);
+    assert.equal(engine.search(catalog.records, '80 nguyen du ha noi', '', '', offices).length, 0);
+    const street = engine.search(catalog.records, 'duong ba cu', '', '', offices)[0];
+    assert.equal(engine.officesFor(street, offices)[0].name, 'Trung tâm Vũng Tàu');
+    assert.equal(JSON.stringify(catalog), before);
+});
+
+test('Vue lookup suggests same-ward offices for office addresses and copies public details', async () => {
+    const { state, copied } = loadPricing({}, files);
+    await state.loadAddressCatalog();
+    state.addressQuery = '80 nguyen du';
+    assert.equal(state.addressMatches.length, 1);
+    const suggestions = state.getAddressOffices(state.addressMatches[0]);
+    assert.equal(suggestions.length, 2);
+    await state.copyTransactionOffice(suggestions[0]);
+    assert.match(copied(), /80 Nguyễn Du, Phường Sài Gòn, TP\. Hồ Chí Minh/);
+    assert.ok(copied().includes(suggestions[0].hours));
+    assert.ok(copied().includes(suggestions[0].mapsUrl));
+    assert.match(state.addressCopyMessage, /Đã sao chép thông tin/);
+});
 
 test('catalog retains all workbook records, 34 provinces and string codes with leading zeroes', () => {
     assert.equal(catalog.records.length, 3321);

@@ -1,6 +1,7 @@
 // Address matching uses the supplied workbook; area tags require explicit VNPT rules.
 (() => {
     const indexes = new WeakMap();
+    const officeIndexes = new WeakMap();
     const normalize = value => String(value ?? '').normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '').replace(/[đĐÐð]/g, 'd').toLowerCase()
         .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
@@ -56,7 +57,21 @@
         return { id: 'unknown', label: 'Chưa phân loại' };
     }
 
-    function search(records, query, provinceCode = '', area = '') {
+    function officesFor(record, offices = []) {
+        if (!offices.length) return [];
+        if (!officeIndexes.has(offices)) {
+            const grouped = new Map();
+            for (const office of offices) {
+                const key = office.provinceCode + ':' + normalize(office.wardName);
+                if (!grouped.has(key)) grouped.set(key, []);
+                grouped.get(key).push(office);
+            }
+            officeIndexes.set(offices, grouped);
+        }
+        return officeIndexes.get(offices).get(record.provinceCode + ':' + normalize(record.wardName)) || [];
+    }
+
+    function search(records, query, provinceCode = '', area = '', offices = []) {
         if (!indexes.has(records)) {
             indexes.set(records, records.map(record => ({
                 record,
@@ -87,10 +102,15 @@
                 // or an old ward for a street without explicit source mapping.
                 const streetQuery = normalized && !matchesNames(item.places, normalized);
                 const streets = item.streets.filter(({ fields }) => streetQuery && !numeric && matchesNames(fields, normalized));
-                if (!branches.length && !streets.length) return null;
+                const officeMatches = normalized && !numeric ? officesFor(item.record, offices).filter(office => matchesNames(makeFields([
+                    office.name, office.address, office.wardName, item.record.provinceName
+                ]), normalized.replace(/^duong /, ''))) : [];
+                if (!branches.length && !streets.length && !officeMatches.length) return null;
                 let record = item.record.origins?.length && normalized
                     ? { ...item.record, matchedOrigins: (branches.length ? branches : item.branches).map(branch => branch.origin) } : item.record;
                 if (streets.length) record = { ...record, matchedStreets: streets.map(item => item.street) };
+                // An office address identifies its ward, not the whole road or an old ward.
+                if (officeMatches.length && !branches.length && !streets.length) record = { ...record, matchedOfficeAddresses: officeMatches };
                 return { record, score: !normalized ? 0
                 : item.record.wardCode === normalized || item.record.officialWardCode === normalized ? 4
                 : item.ward === normalized || item.name === normalized ? 3
@@ -101,5 +121,5 @@
             .map(item => item.record);
     }
 
-    window.KDOL_ADDRESS_SEARCH = Object.freeze({ normalize, classify, search });
+    window.KDOL_ADDRESS_SEARCH = Object.freeze({ normalize, classify, search, officesFor });
 })();

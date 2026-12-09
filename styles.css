@@ -70,6 +70,62 @@
 }
 .kdol-header-trigger:hover { background: rgb(255 255 255 / 0.2); }
 .kdol-header-trigger:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.kdol-quick-dialog { width: min(65rem, calc(100vw - 1rem)); max-width: none; max-height: calc(100dvh - 1rem); margin: auto; padding: 0; border: 0; border-radius: var(--kdol-radius-lg); background: white; color: #1e293b; box-shadow: 0 20px 60px #0f172a44; }
+.kdol-quick-dialog::backdrop { background: rgb(15 23 42 / 0.6); }
+.kdol-quick-shell { display: flex; flex-direction: column; max-height: calc(100dvh - 1rem); }
+.kdol-quick-header, .kdol-quick-group-head, .kdol-quick-footer, .kdol-quick-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.kdol-quick-header { padding: 1rem; border-bottom: 1px solid #e2e8f0; }
+.kdol-quick-header h2 { color: var(--kdol-color-primary); font-size: 1.2rem; font-weight: 700; }
+.kdol-quick-header p { color: #64748b; font-size: 0.8rem; }
+.kdol-quick-controls { display: grid; gap: 0.5rem; padding: 0.75rem 1rem; border-bottom: 1px solid #e2e8f0; }
+.kdol-quick-controls label { color: #475569; font-size: 0.75rem; }
+.kdol-quick-controls label input { margin-top: 0.25rem; }
+.kdol-quick-list { min-height: 0; overflow-y: auto; padding: 0 1rem; }
+.kdol-quick-group { padding: 0.8rem 0; border-bottom: 1px solid #e2e8f0; }
+.kdol-quick-group-head { margin-bottom: 0.45rem; }
+.kdol-quick-group-head h3 { color: var(--kdol-color-primary); font-weight: 700; }
+.kdol-quick-group-head small { color: #64748b; font-weight: 400; }
+.kdol-quick-group-head button, .kdol-quick-footer button, .kdol-quick-preview button { min-height: 2.5rem; padding: 0.4rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 0.5rem; color: var(--kdol-color-primary); font-size: 0.8rem; font-weight: 600; }
+.kdol-quick-option { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0; cursor: pointer; }
+.kdol-quick-option input { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; accent-color: var(--kdol-color-primary); }
+.kdol-quick-option span { flex: 1; min-width: 0; }
+.kdol-quick-option strong, .kdol-quick-option small { display: block; overflow-wrap: anywhere; }
+.kdol-quick-option strong { font-size: 0.85rem; }
+.kdol-quick-option small { color: #64748b; font-size: 0.72rem; }
+.kdol-quick-option b { flex: 0 0 auto; color: var(--kdol-color-primary); font-size: 0.82rem; }
+.kdol-quick-footer { padding: 0.75rem 1rem; border-top: 1px solid #e2e8f0; font-size: 0.8rem; }
+.kdol-quick-footer button:disabled { opacity: 0.45; cursor: not-allowed; }
+.kdol-quick-footer .kdol-quick-primary, .kdol-quick-download button { background: var(--kdol-color-primary); color: white; }
+.kdol-quick-preview { position: absolute; inset: 0; overflow-y: auto; padding: 1rem; background: #f1f5f9; }
+.kdol-quick-preview-head { margin-bottom: 1rem; }
+.kdol-quick-preview-head h3 { color: var(--kdol-color-primary); font-weight: 700; }
+.kdol-quick-pages { display: grid; gap: 1rem; }
+.kdol-quick-page { position: relative; aspect-ratio: 210 / 297; overflow: hidden; padding: 5%; background: white; box-shadow: 0 2px 8px #0f172a24; font-size: clamp(0.6rem, 1.6vw, 0.92rem); }
+.kdol-quick-page-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1em; }
+.kdol-quick-page-title { color: var(--kdol-color-primary); font-size: 1.3em; font-weight: 700; }
+.kdol-quick-page h4 { margin-top: 1em; padding: 0.35em; background: #e6f1fb; color: var(--kdol-color-primary); font-weight: 700; }
+.kdol-quick-page h4 small { display: block; margin-top: 0.15em; color: #334155; font-size: 0.88em; font-weight: 400; }
+.kdol-quick-page-contact { max-width: 45%; color: var(--kdol-color-primary); font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.kdol-quick-page-number { position: absolute; right: 5%; bottom: 4%; color: var(--kdol-color-primary); font-weight: 700; }
+.kdol-quick-page-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.kdol-quick-page-table th { padding: 0.45em; border: 1px solid #bdcde2; background: #143672; color: white; text-align: left; }
+.kdol-quick-page-table td { padding: 0.45em; border: 1px solid #bdcde2; vertical-align: top; white-space: pre-line; overflow-wrap: anywhere; }
+.kdol-quick-page-table tr:nth-child(odd) { background: #f8fbff; }
+.kdol-quick-page-table td:last-child { color: var(--kdol-color-primary); font-weight: 700; }
+.kdol-quick-download { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+.kdol-quick-dialog :is(button, input):focus-visible { outline: 2px solid var(--kdol-color-primary); outline-offset: 2px; }
+.kdol-quick-header-trigger { position: relative; }
+.kdol-quick-count { position: absolute; top: -0.45rem; right: -0.45rem; display: grid; min-width: 1.25rem; height: 1.25rem; padding: 0 0.2rem; place-items: center; border-radius: 999px; background: #f97316; color: white; font-size: 0.7rem; font-weight: 700; }
+.kdol-quick-name { display: inline; color: inherit; font: inherit; font-weight: inherit; text-align: inherit; cursor: pointer; }
+.kdol-quick-inline { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.25rem; }
+.kdol-quick-nav-item { position: relative; }
+.kdol-nav-button.kdol-quick-nav-button { padding-right: 2.5rem; }
+.kdol-quick-nav-add { position: absolute; top: 50%; right: 0.45rem; margin: 0; transform: translateY(-50%); }
+.kdol-quick-name:hover { color: var(--kdol-color-primary); text-decoration: underline; }
+.kdol-quick-name-actions { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; margin-left: 0.3rem; vertical-align: middle; }
+.kdol-quick-add { display: inline-flex; align-items: center; gap: 0.2rem; min-width: 1.4rem; min-height: 1.4rem; margin-left: 0.25rem; padding: 0.1rem 0.25rem; border: 1px solid #a9c8e5; border-radius: 0.3rem; background: #e6f1fb; color: var(--kdol-color-primary); font-size: 0.75rem; font-weight: 700; vertical-align: middle; cursor: pointer; }
+.kdol-quick-add--selected { border-color: #169453; background: #e7f8ed; color: #137345; }
+.kdol-quick-add small { font-size: 0.6rem; font-weight: 500; }
 
 /* Trang lập báo giá; bản in dùng định dạng độc lập của mẫu QĐ 289. */
 .kdol-quote-body { margin: 0; color: #1e293b; background: var(--kdol-color-control); font-family: Arial, sans-serif; font-size: 1rem; line-height: 1.5; }
@@ -290,9 +346,21 @@
 .kdol-address-street-name { font-size: 0.875rem; line-height: 1.375rem; font-weight: 600; }
 .kdol-address-street-note { margin-top: 0.25rem; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; white-space: pre-line; }
 .kdol-address-street-kind { margin-top: 0.25rem; color: #64748b; font-size: 0.6875rem; line-height: 1rem; }
+.kdol-address-offices { grid-column: 1 / -1; width: 100%; min-width: 0; padding: 0.75rem; border: 1px solid var(--kdol-color-border); border-radius: var(--kdol-radius-lg); }
+.kdol-address-offices h3 { color: var(--kdol-color-primary); font-size: 0.8125rem; line-height: 1.25rem; font-weight: 600; }
+.kdol-address-office-list { margin: 0; padding: 0; list-style: none; }
+.kdol-address-office { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem 1rem; padding: 0.75rem 0; }
+.kdol-address-office + .kdol-address-office { border-top: 1px solid var(--kdol-color-border); }
+.kdol-address-office:last-child { padding-bottom: 0; }
+.kdol-address-office-info { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.kdol-address-office-info h4 { font-size: 0.875rem; line-height: 1.375rem; font-weight: 600; }
+.kdol-address-office-info p { margin-top: 0.25rem; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; }
+.kdol-address-office-info .kdol-address-office-hours { color: #64748b; font-size: 0.75rem; }
+.kdol-address-office-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.kdol-address-office-actions a { display: inline-flex; align-items: center; text-decoration: none; }
 .kdol-address-empty { padding: 2rem 0.75rem; color: #64748b; font-size: 0.875rem; text-align: center; }
 .kdol-address-more { display: block; min-height: 2.75rem; margin: 0.75rem auto 0; padding: 0.5rem 1rem; border: 1px solid var(--kdol-color-border-light); border-radius: var(--kdol-radius-lg); background: var(--kdol-color-primary-light); color: var(--kdol-color-primary); font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
-.kdol-address-dialog :is(button, input, summary):focus-visible { outline: 2px solid var(--kdol-color-primary); outline-offset: 2px; }
+.kdol-address-dialog :is(button, input, summary, a):focus-visible { outline: 2px solid var(--kdol-color-primary); outline-offset: 2px; }
 
 /* Tiêu đề và khung cấu hình dùng chung giữa các dịch vụ. */
 .kdol-service-title {

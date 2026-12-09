@@ -39,8 +39,12 @@
     <script src="leased-line-pricing.js?v=20261123-2"></script>
     <script src="fiber-renewal-data.js?v=20261118-3"></script>
     <script src="address-regions.js?v=20261118-2"></script>
-    <script src="address-search.js?v=20261208-public-addresses"></script>
-    <link rel="stylesheet" href="styles.css?v=20261208-public-addresses">
+    <script src="transaction-offices.js?v=20261209-wards"></script>
+    <script src="address-search.js?v=20261209-wards"></script>
+    <script src="quotation-catalog.js"></script>
+    <script src="quick-price.js?v=20261209-contact-style"></script>
+    <script src="quick-price-word.js?v=20261209-contact-style"></script>
+    <link rel="stylesheet" href="styles.css?v=20261209-contact-style">
 </head>
 <body class="bg-gray-100 h-screen flex flex-col font-sans">
     <div id="app" v-cloak class="flex flex-col h-full overflow-hidden" @click="dismissCalculatorPrice">
@@ -49,6 +53,10 @@
                 KDOL <span class="hidden md:inline text-sm font-normal opacity-80 pl-2 ml-2 border-l border-white/30">Công cụ tra cứu giá cước nhanh</span>
             </h1>
             <div class="kdol-header-actions">
+                <button type="button" class="kdol-header-trigger kdol-quick-header-trigger" @click="openQuickPrice" :aria-label="'Tạo ảnh bảng giá, đã chọn ' + quickPriceSelection.length + ' gói'" title="Tạo ảnh bảng giá">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6M7.5 8h.01"/></svg>
+                    <span v-if="quickPriceSelection.length" class="kdol-quick-count">{{ quickPriceSelection.length }}</span>
+                </button>
                 <a href="bao-gia.html" target="_blank" rel="noopener noreferrer" class="kdol-header-trigger" aria-label="Soạn và xuất văn bản (mở trang mới)" title="Soạn văn bản">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
                 </a>
@@ -60,6 +68,37 @@
                 </button>
             </div>
         </header>
+
+        <dialog ref="quickPriceDialog" class="kdol-quick-dialog" aria-labelledby="quick-price-title" @cancel.prevent="closeQuickPrice">
+            <div class="kdol-quick-shell">
+                <header class="kdol-quick-header"><div><h2 id="quick-price-title">Tạo ảnh bảng giá</h2><p>Chọn gói từ nhiều dịch vụ; ảnh tự chia trang A4.</p></div><button type="button" class="kdol-address-close" @click="closeQuickPrice" aria-label="Đóng tạo ảnh bảng giá">×</button></header>
+                <div class="kdol-quick-controls">
+                    <input v-model="quickPriceQuery" type="search" placeholder="Tìm tên gói, dịch vụ…" aria-label="Tìm gói cho bảng giá" class="kdol-address-input">
+                    <label>Tên khách (tùy chọn) <input v-model.trim="quickPriceCustomer" class="kdol-address-input" maxlength="80" placeholder="Khách hàng"></label>
+                    <label>Liên hệ (tùy chọn) <input v-model.trim="quickPriceContact" class="kdol-address-input" maxlength="90" placeholder="Tên và số điện thoại tư vấn"></label>
+                </div>
+                <div class="kdol-quick-list">
+                    <p v-if="!quickPriceGroups.length" class="kdol-address-empty">Chưa có gói phù hợp.</p>
+                    <section v-for="group in quickPriceGroups" :key="group.key" class="kdol-quick-group">
+                        <div class="kdol-quick-group-head"><h3>{{ group.label }} <small>({{ group.offers.length }})</small></h3><button type="button" @click="toggleQuickPriceGroup(group)" :aria-label="(group.offers.every(offer => quickPriceSelected[offer.key]) ? 'Bỏ chọn' : 'Chọn tất cả') + ' ' + group.label">{{ group.offers.every(offer => quickPriceSelected[offer.key]) ? 'Bỏ chọn nhóm' : 'Chọn cả nhóm' }}</button></div>
+                        <label v-for="offer in group.offers" :key="offer.key" class="kdol-quick-option"><input type="checkbox" :checked="!!quickPriceSelected[offer.key]" @change="toggleQuickPriceOffer(offer)"><span><strong>{{ offer.name }}</strong><small>{{ offer.detail }} · {{ offer.term }}</small></span><b>{{ formatPrice(offer.total) }}</b></label>
+                    </section>
+                </div>
+                <footer class="kdol-quick-footer"><span>Đã chọn {{ quickPriceSelection.length }} gói · {{ quickPricePages.length }} trang A4</span><button type="button" @click="quickPriceSelected = {}" :disabled="!quickPriceSelection.length">Bỏ chọn</button><button type="button" class="kdol-quick-primary" @click="quickPricePreview = true" :disabled="!quickPriceSelection.length">Xem trước</button></footer>
+                <div v-if="quickPricePreview" class="kdol-quick-preview">
+                    <div class="kdol-quick-preview-head"><h3>Xem trước · {{ quickPricePages.length }} trang</h3><button type="button" @click="quickPricePreview = false">Quay lại chọn gói</button><button type="button" @click="closeQuickPrice" aria-label="Đóng xem trước bảng giá">Đóng</button></div>
+                    <div class="kdol-quick-pages"><div v-for="(page, index) in quickPricePages" :key="index" class="kdol-quick-page">
+                        <div class="kdol-quick-page-top"><p class="kdol-quick-page-title">BẢNG GIÁ DỊCH VỤ VNPT</p><p v-if="quickPriceContact" class="kdol-quick-page-contact">Liên hệ: {{ quickPriceContact }}</p></div>
+                        <p v-if="quickPriceCustomer">Khách hàng: {{ quickPriceCustomer }}</p>
+                        <section v-for="group in page" :key="group.key"><h4>{{ group.label }}<small v-if="group.term">{{ group.term }}</small></h4>
+                            <table class="kdol-quick-page-table"><thead><tr><th v-for="heading in getQuickPriceColumns(group)" :key="heading" scope="col">{{ heading }}</th></tr></thead><tbody><tr v-for="row in getQuickPriceRows(group)" :key="row.key"><td v-for="(cell, cellIndex) in row.cells" :key="cellIndex">{{ cell }}</td></tr></tbody></table>
+                        </section>
+                        <p class="kdol-quick-page-number">Trang {{ index + 1 }}/{{ quickPricePages.length }}</p>
+                    </div></div>
+                    <div class="kdol-quick-download"><button type="button" @click="downloadQuickPriceWord">Tải Word (.docx)</button><button v-for="(_, index) in quickPricePages" :key="index" type="button" @click="downloadQuickPricePage(index)">Tải PNG trang {{ index + 1 }}</button><button v-if="quickPricePages.length > 1" type="button" @click="downloadAllQuickPricePages">Tải tất cả trang PNG</button></div><p v-if="quickPriceError" role="alert">{{ quickPriceError }}</p>
+                </div>
+            </div>
+        </dialog>
 
         <dialog ref="calculatorDialog" id="calculator-dialog" class="kdol-calculator-dialog" aria-labelledby="calculator-title" @cancel.prevent="closeCalculator" @click="handleCalculatorBackdrop" @keydown="handleCalculatorKey">
             <div class="kdol-calculator-content">
@@ -90,7 +129,7 @@
                 <div class="kdol-address-controls">
                     <label for="address-query" class="sr-only">Tìm địa chỉ, tên đường hoặc chung cư</label>
                     <input ref="addressQueryInput" id="address-query" v-model="addressQuery" class="kdol-address-input" type="search" placeholder="Nhập địa chỉ, tên đường hoặc chung cư…" autocomplete="off" spellcheck="false" aria-describedby="address-street-hint">
-                    <p id="address-street-hint" class="kdol-address-hint">Đường/chung cư: hiện có dữ liệu Phường Vũng Tàu và Phường Hòa Hưng. Kết quả theo danh mục đã cung cấp; đối chiếu ghi chú số nhà nếu có.</p>
+                    <p id="address-street-hint" class="kdol-address-hint">Đường/chung cư: hiện có dữ liệu Phường Vũng Tàu và Phường Hòa Hưng; có thể tìm thêm theo địa chỉ điểm giao dịch. Điểm giao dịch được gợi ý theo phường/xã trong danh sách TP.HCM đã cung cấp.</p>
                     <p class="kdol-address-copy-status" role="status" aria-live="polite" aria-atomic="true">{{ addressCopyMessage }}</p>
                 </div>
                 <div class="kdol-address-results" :aria-busy="addressLoading">
@@ -102,7 +141,7 @@
                     <p v-else-if="!addressQuery.trim()" class="kdol-address-empty">Nhập địa chỉ hoặc tên đường để tra cứu.</p>
                     <template v-else-if="addressCatalog">
                         <p class="kdol-address-count" role="status" aria-live="polite">{{ addressMatches.length.toLocaleString('vi-VN') }} kết quả</p>
-                        <p v-if="!addressMatches.length" class="kdol-address-empty">Không tìm thấy trong dữ liệu hiện có. Dữ liệu đường/chung cư mới có tại hai phường nêu trên.</p>
+                        <p v-if="!addressMatches.length" class="kdol-address-empty">Không tìm thấy trong dữ liệu hiện có. Hãy thử tên phường/xã hoặc địa chỉ điểm giao dịch; danh mục đường/chung cư mới có tại hai phường nêu trên.</p>
                         <ol v-else class="kdol-address-list">
                             <li v-for="record in visibleAddresses" :key="record.wardCode" class="kdol-address-card">
                                 <details v-if="record.streets?.length" :key="record.wardCode + ':' + addressQuery" class="kdol-address-streets" :open="!!record.matchedStreets?.length">
@@ -120,7 +159,7 @@
                                 </details>
                                 <dl class="kdol-address-comparison">
                                     <div>
-                                        <dt>{{ record.matchedStreets?.length ? 'Các địa bàn trước sáp nhập của phường' : record.origins?.length ? 'Trước sáp nhập' : 'Trước · quận/huyện cũ' }}</dt>
+                                        <dt>{{ record.matchedStreets?.length || record.matchedOfficeAddresses?.length ? 'Các địa bàn trước sáp nhập của phường' : record.origins?.length ? 'Trước sáp nhập' : 'Trước · quận/huyện cũ' }}</dt>
                                         <dd v-for="(origin, index) in (record.matchedOrigins || record.origins || [])" :key="index" class="kdol-address-origin">
                                             {{ [origin.wardName, origin.districtName].filter(Boolean).join(', ') }}
                                             <span class="kdol-address-province">{{ origin.provinceName }}</span>
@@ -131,6 +170,24 @@
                                 </dl>
                                 <span :class="['kdol-address-tag', 'kdol-address-tag--' + getAddressArea(record).id]">{{ getAddressArea(record).label }}</span>
                                 <button type="button" class="kdol-address-copy" :aria-label="'Sao chép địa chỉ ' + record.wardName" @click="copyAddress(record)">Sao chép địa chỉ</button>
+                                <section v-if="record.provinceCode === '29'" class="kdol-address-offices" :aria-label="'Điểm giao dịch trong ' + record.wardName">
+                                    <h3>Điểm giao dịch cùng phường/xã <span v-if="getAddressOffices(record).length">({{ getAddressOffices(record).length }})</span></h3>
+                                    <p v-if="record.matchedOfficeAddresses?.length" class="kdol-address-hint">Kết quả khớp địa chỉ điểm giao dịch trong danh sách.</p>
+                                    <p v-if="!getAddressOffices(record).length" class="kdol-address-hint">Chưa có điểm giao dịch trong phường/xã này ở danh sách đã cung cấp.</p>
+                                    <ul v-else class="kdol-address-office-list">
+                                        <li v-for="office in getAddressOffices(record)" :key="office.id" class="kdol-address-office">
+                                            <div class="kdol-address-office-info">
+                                                <h4>{{ office.name }}</h4>
+                                                <p>{{ office.address }}</p>
+                                                <p class="kdol-address-office-hours">{{ office.hours }}</p>
+                                            </div>
+                                            <div class="kdol-address-office-actions">
+                                                <a :href="office.mapsUrl" target="_blank" rel="noopener noreferrer" class="kdol-address-copy" :aria-label="'Chỉ đường đến ' + office.name + ' (mở Google Maps)'">Chỉ đường ↗</a>
+                                                <button type="button" class="kdol-address-copy" :aria-label="'Sao chép thông tin ' + office.name" @click="copyTransactionOffice(office)">Sao chép</button>
+                                            </div>
+                                        </li>
+                                    </ul>
+                                </section>
                             </li>
                         </ol>
                         <button v-if="addressMatches.length > addressLimit" type="button" class="kdol-address-more" @click="addressLimit += 50">Xem thêm {{ Math.min(50, addressMatches.length - addressLimit) }} kết quả</button>
@@ -221,10 +278,11 @@
             <div class="kdol-sidebar w-full md:w-1/4 bg-gray-50 border-b md:border-b-0 md:border-r border-gray-200 flex flex-col flex-shrink-0">
                 <div class="p-2 md:p-3 bg-gray-100 border-b font-semibold text-gray-700 uppercase text-xs hidden md:block">Sản phẩm chi tiết</div>
                 <ul v-if="activeCategory" class="kdol-nav-list flex md:flex-col overflow-x-auto md:overflow-y-auto kdol-hide-scrollbar bg-gray-50">
-                    <li v-for="srv in activeCategory.services" :key="srv.id" class="kdol-nav-item">
-                        <button type="button" @click="selectService(srv)" class="kdol-nav-button kdol-nav-button--service text-sm md:text-base" :class="{ 'kdol-nav-button--active': activeService?.id === srv.id }" :aria-pressed="activeService?.id === srv.id">
+                    <li v-for="srv in activeCategory.services" :key="srv.id" class="kdol-nav-item kdol-quick-nav-item">
+                        <button type="button" @click="selectService(srv)" class="kdol-nav-button kdol-nav-button--service text-sm md:text-base" :class="{ 'kdol-nav-button--active': activeService?.id === srv.id, 'kdol-quick-nav-button': activeCategory?.id === 'cntt' && activeService?.id === srv.id && currentCnttQuickOffers.length }" :aria-pressed="activeService?.id === srv.id">
                             {{ srv.id === 'internet' ? 'Internet' : srv.id === 'bhxh' ? 'BHXH' : srv.name }}
                         </button>
+                        <button v-if="activeCategory?.id === 'cntt' && activeService?.id === srv.id && currentCnttQuickOffers.length" type="button" class="kdol-quick-add kdol-quick-nav-add" :class="{ 'kdol-quick-add--selected': currentCnttQuickOffers.every(offer => quickPriceSelected[offer.key]) }" :aria-label="(currentCnttQuickOffers.every(offer => quickPriceSelected[offer.key]) ? 'Bỏ ' : 'Thêm ') + 'tất cả gói ' + srv.name + ' vào bảng giá'" @click="toggleQuickPriceGroup({ offers: currentCnttQuickOffers })">{{ currentCnttQuickOffers.every(offer => quickPriceSelected[offer.key]) ? '✓' : '+' }}</button>
                     </li>
                 </ul>
             </div>
@@ -277,7 +335,7 @@
                                 <thead><tr><th scope="col">Gói</th><th scope="col">Giá/tháng</th><th v-for="column in cloudProduct.columns" :key="column[0]" scope="col">{{ column[1] }}</th></tr></thead>
                                 <tbody>
                                     <tr v-for="plan in cloudRows" :key="plan.id" :class="{ 'kdol-cloud-row--active': cloudOptions.planId === plan.id }">
-                                        <th scope="row"><button type="button" class="kdol-cloud-plan" :aria-pressed="cloudOptions.planId === plan.id" :aria-label="'Chọn gói ' + plan.name" @click="cloudOptions.planId = plan.id">{{ plan.name }}<span v-if="cloudOptions.planId === plan.id" class="kdol-cloud-selected">Đang chọn</span></button></th>
+                                        <th scope="row"><button type="button" class="kdol-cloud-plan" :aria-pressed="cloudOptions.planId === plan.id" :aria-label="'Chọn gói ' + plan.name" @click="cloudOptions.planId = plan.id">{{ plan.name }}<span v-if="cloudOptions.planId === plan.id" class="kdol-cloud-selected">Đang chọn</span></button><button v-if="cloudOptions.planId === plan.id && cloudQuote.valid" type="button" class="kdol-quick-add" :class="{ 'kdol-quick-add--selected': !!quickPriceSelected[getCnttQuickPriceOffer('cloud', cloudQuote)?.key] }" @click="toggleQuickPriceOffer(getCnttQuickPriceOffer('cloud', cloudQuote))" :aria-label="(quickPriceSelected[getCnttQuickPriceOffer('cloud', cloudQuote)?.key] ? 'Bỏ ' : 'Thêm ') + plan.name + ' vào bảng giá'">{{ quickPriceSelected[getCnttQuickPriceOffer('cloud', cloudQuote)?.key] ? '✓' : '+' }}</button></th>
                                         <td class="kdol-cloud-price"><price-amount :value="plan.price">{{ formatPrice(plan.price) }}</price-amount></td>
                                         <td v-for="column in cloudProduct.columns" :key="column[0]">{{ plan[column[0]] }}</td>
                                     </tr>
@@ -311,7 +369,7 @@
 
                         <div class="kdol-cloud-quote" aria-live="polite" aria-atomic="true">
                             <template v-if="cloudQuote.valid">
-                                <h3 class="kdol-cloud-subtitle">Báo giá · {{ cloudQuote.planName }}</h3>
+                                <h3 class="kdol-cloud-subtitle">Báo giá · <quick-price-inline v-if="cloudProduct.kind !== 'package'" :offer="getCnttQuickPriceOffer('cloud', cloudQuote)" :label="cloudQuote.planName" :selected-offers="quickPriceSelected" @toggle="toggleQuickPriceOffer"></quick-price-inline><span v-else>{{ cloudQuote.planName }}</span></h3>
                                 <p class="kdol-cloud-note">{{ cloudQuote.quantity }} {{ cloudProduct.kind === 'package' ? 'gói' : 'GB' }} · Thanh toán {{ cloudQuote.months }} tháng<span v-if="cloudQuote.contractMonths"> · Hợp đồng {{ cloudQuote.contractMonths }} tháng</span></p>
                                 <dl class="kdol-cloud-totals">
                                     <div><dt>Gói chính/tháng</dt><dd><price-amount :value="cloudQuote.baseMonthly">{{ formatPrice(cloudQuote.baseMonthly) }}</price-amount></dd></div>
@@ -456,7 +514,7 @@
                                     <tr v-for="plan in currentVnptCaPlans" :key="plan.duration_text" class="hover:bg-gray-50 transition-colors">
                                         <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-900">
                                             <span v-if="vnptCaProProduct" class="block text-xs text-gray-500 mb-1">{{ vnptCaProProduct.name }}</span>
-                                            {{ plan.duration_text }} tháng
+                                            <quick-price-inline :offer="getCnttQuickPriceOffer('vnptca', plan)" :label="plan.duration_text + ' tháng'" :selected-offers="quickPriceSelected" @toggle="toggleQuickPriceOffer"></quick-price-inline>
                                         </td>
                                         <td v-if="vnptCaTokenBasePrice > 0" class="whitespace-nowrap px-3 py-3 text-right">
                                             <div v-if="vnptCaDiscount > 0" class="text-xs text-gray-400 line-through mb-0.5"><price-amount :value="calculateVnptCaServicePrice(plan.price, 0)">{{ formatPrice(calculateVnptCaServicePrice(plan.price, 0)) }}</price-amount></div>
@@ -573,7 +631,7 @@
                                     </tr>
                                     <tr v-for="plan in currentSmartCaPlans" :key="plan.duration_text" class="hover:bg-gray-50 transition-colors">
                                         <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-900">
-                                            {{ plan.duration_text }} tháng
+                                            <quick-price-inline :offer="getCnttQuickPriceOffer('smartca', plan)" :label="plan.duration_text + ' tháng'" :selected-offers="quickPriceSelected" @toggle="toggleQuickPriceOffer"></quick-price-inline>
                                             <p v-if="plan.firstActivationOnly" class="text-xs text-gray-500 font-normal mt-1">Miễn phí lần đầu kích hoạt</p>
                                         </td>
                                         <td class="whitespace-nowrap px-3 py-3">
@@ -604,7 +662,7 @@
                                 <tbody class="divide-y divide-gray-200 bg-white">
                                     <tr v-for="plan in smartCaUsagePlans" :key="plan.name" class="hover:bg-gray-50 transition-colors">
                                         <th scope="row" class="py-4 pl-4 pr-3 text-sm font-medium text-gray-900 text-left">
-                                            {{ plan.name }}
+                                            <quick-price-inline :offer="getCnttQuickPriceOffer('smartca-usage', plan)" :label="plan.name" :selected-offers="quickPriceSelected" @toggle="toggleQuickPriceOffer"></quick-price-inline>
                                             <p v-if="plan.custom" class="text-xs text-gray-500 font-normal mt-1"><price-amount :value="smartCaUsageCatalog.customUnitPrice">{{ formatPrice(smartCaUsageCatalog.customUnitPrice) }}</price-amount>/lượt · VAT {{ smartCaUsageCatalog.includedVat }}%</p>
                                         </th>
                                         <td class="px-3 py-3 text-right text-sm">
@@ -710,7 +768,7 @@
                                     <td colspan="3" class="kdol-empty-state">Không có dữ liệu cho tùy chọn này.</td>
                                 </tr>
                                 <tr v-for="plan in currentBhxhPlans" :key="plan.duration_text" class="hover:bg-gray-50 transition-colors">
-                                    <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-900">{{ plan.duration_text }} tháng</td>
+                                    <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-900"><quick-price-inline :offer="getCnttQuickPriceOffer('bhxh', plan)" :label="plan.duration_text + ' tháng'" :selected-offers="quickPriceSelected" @toggle="toggleQuickPriceOffer"></quick-price-inline></td>
                                     
                                     <td class="whitespace-nowrap px-3 py-3 text-right">
                                         <div class="text-sm text-gray-400 line-through mb-0.5" v-if="bhxhDiscount > 0">
@@ -872,7 +930,7 @@
                                     </tr>
                                     <tr v-for="plan in currentInvoicePlans" :key="plan.duration_text" class="hover:bg-gray-50 transition-colors">
                                         <td class="py-4 pl-4 pr-3 text-sm font-medium text-gray-900">
-                                            {{ plan.duration_text }}
+                                            <quick-price-inline :offer="getCnttQuickPriceOffer('invoice', plan)" :label="plan.duration_text" :selected-offers="quickPriceSelected" @toggle="toggleQuickPriceOffer"></quick-price-inline>
                                             <div v-if="plan.unitPrices" class="text-xs text-gray-500 font-normal mt-1">
                                                 <div>Tạo lập: {{ plan.unitPrices.creation }}đ/Truyền nhận: {{ plan.unitPrices.transmission }}đ</div>
                                                 <div>Đơn giá: {{ plan.unitPrices.creation + plan.unitPrices.transmission }}đ/HĐ</div>
@@ -1121,7 +1179,7 @@
                                 <tbody class="divide-y divide-gray-200 bg-white">
                                     <tr v-for="plan in currentInbotPlans" :key="plan.duration_text" class="hover:bg-gray-50 transition-colors">
                                         <td class="py-4 pl-4 pr-3 text-sm font-medium text-gray-900">
-                                            {{ plan.duration_text }}
+                                            <quick-price-inline :offer="getCnttQuickPriceOffer('inbot', plan)" :label="plan.duration_text" :selected-offers="quickPriceSelected" @toggle="toggleQuickPriceOffer"></quick-price-inline>
                                             <div class="text-xs text-gray-500 font-normal mt-1">{{ plan.note }}</div>
                                         </td>
                                         <td class="whitespace-nowrap px-3 py-3 text-right">
@@ -1245,7 +1303,7 @@
                                 <tbody class="divide-y divide-gray-200 bg-white">
                                     <tr v-for="plan in currentPosPlans" :key="plan.duration_text" class="hover:bg-gray-50 transition-colors">
                                         <td class="py-4 pl-4 pr-3 text-sm font-medium text-gray-900">
-                                            {{ plan.duration_text }}
+                                            <quick-price-inline :offer="getCnttQuickPriceOffer('pos', plan)" :label="plan.duration_text" :selected-offers="quickPriceSelected" @toggle="toggleQuickPriceOffer"></quick-price-inline>
                                             <div class="text-xs text-gray-500 font-normal mt-1">{{ plan.note }}</div>
                                         </td>
                                         <td class="whitespace-nowrap px-3 py-3 text-right">
@@ -1474,7 +1532,7 @@
                                     <tr v-if="!currentEcontractPlans.length"><td colspan="3" class="kdol-empty-state">Chưa có dữ liệu cho gói này.</td></tr>
                                     <tr v-for="plan in currentEcontractPlans" :key="plan.duration_text" class="hover:bg-gray-50 transition-colors">
                                         <td class="py-4 pl-4 pr-3 text-sm font-medium text-gray-900">
-                                            {{ plan.duration_text }}
+                                            <quick-price-inline :offer="getCnttQuickPriceOffer('econtract', plan)" :label="plan.duration_text" :selected-offers="quickPriceSelected" @toggle="toggleQuickPriceOffer"></quick-price-inline>
                                             <div class="text-xs text-gray-500 font-normal mt-1">{{ plan.note }}</div>
                                             <template v-if="plan.tsaType">
                                                 <label :for="'tsa-quantity-' + plan.tsaType" class="sr-only">Số lượt {{ plan.duration_text }}</label>
@@ -1698,7 +1756,7 @@
                                     </tr>
                                     <tr v-for="plan in family.plans" :key="plan.id" class="hover:bg-gray-50">
                                         <th scope="row" class="py-4 pl-4 pr-3 text-sm font-medium text-gray-900 text-left">
-                                            {{ plan.name }}
+                                            <quick-price-inline :offer="getCnttQuickPriceOffer('hkd', plan)" :label="plan.name" :selected-offers="quickPriceSelected" @toggle="toggleQuickPriceOffer"></quick-price-inline>
                                             <p class="text-xs text-gray-500 font-normal mt-1">{{ plan.months ? plan.months + ' tháng' : 'HĐ 12 tháng · HKD 6 tháng' }} · {{ new Intl.NumberFormat('vi-VN').format(plan.invoiceQuantity) }} HĐ</p>
                                             <details class="mt-2 text-xs font-normal">
                                                 <summary class="text-vnpt-blue cursor-pointer">Thành phần &amp; điều kiện</summary>
@@ -1773,7 +1831,7 @@
                                 <tbody class="divide-y divide-gray-200 bg-white">
                                     <tr v-for="plan in receiptTablePlans" :key="plan.name" class="hover:bg-gray-50 transition-colors">
                                         <th scope="row" class="py-4 pl-4 pr-3 text-sm font-medium text-gray-900 text-left">
-                                            {{ plan.name }}
+                                            <quick-price-inline :offer="getCnttQuickPriceOffer('receipt', plan)" :label="plan.name" :selected-offers="quickPriceSelected" @toggle="toggleQuickPriceOffer"></quick-price-inline>
                                             <p class="text-xs text-gray-500 font-normal mt-1"><template v-if="plan.custom"><price-amount :value="receiptCatalog.customUnitPrice">{{ formatPrice(receiptCatalog.customUnitPrice) }}</price-amount>/biên lai</template><template v-else>{{ new Intl.NumberFormat('vi-VN').format(plan.quantity) }} biên lai</template></p>
                                             <template v-if="plan.custom">
                                                 <label for="receipt-custom-quantity" class="sr-only">Số biên lai, trên 10.000</label>
@@ -2037,7 +2095,7 @@
 
                     <div v-if="internetMatrixRows.length" class="mb-6">
                         <div class="kdol-internet-section-heading">
-                            <h3 class="kdol-internet-section-title">Gói Internet · {{ internetRegionName }}</h3>
+                            <h3 class="kdol-internet-section-title"><button type="button" class="kdol-quick-name" @click="quickPriceFocused = 'service:home'">Gói Internet · {{ internetRegionName }}</button><button v-if="quickPriceFocused === 'service:home' || isQuickPriceServiceSelected('Internet gia đình')" type="button" class="kdol-quick-add" :class="{ 'kdol-quick-add--selected': isQuickPriceServiceSelected('Internet gia đình') }" @click="toggleQuickPriceService('Internet gia đình')" aria-label="Chọn hoặc bỏ chọn toàn bộ gói Internet gia đình vào bảng giá">{{ isQuickPriceServiceSelected('Internet gia đình') ? '✓' : '+' }}</button></h3>
                             <label class="kdol-internet-toggle">
                                 <input type="checkbox" v-model="showInternetIntegration" class="kdol-internet-toggle__input">
                                 Hiện cột tích hợp
@@ -2065,7 +2123,10 @@
                                     <tr v-for="row in internetMatrixRows" :key="row.key"
                                         class="kdol-internet-row" :class="['kdol-internet-row--' + row.colorBundle, { 'kdol-internet-row--promotion': row.promotion }]">
                                         <th scope="row" class="kdol-internet-package">
-                                            {{ row.name }}
+                                            <button type="button" class="kdol-quick-name" @click="quickPriceFocused = quickPriceFocused === 'home:' + row.key ? '' : 'home:' + row.key" :aria-expanded="quickPriceFocused === 'home:' + row.key">{{ row.name }}</button>
+                                            <span v-if="quickPriceFocused === 'home:' + row.key || Object.values(row.variants).some(plan => Object.keys(quickPriceSelected).some(key => key.startsWith('home:' + plan.id + ':')))" class="kdol-quick-name-actions">
+                                                <button v-for="configuration in internetConfigurations.filter(item => row.variants[item.id])" :key="configuration.id" type="button" class="kdol-quick-add" :class="{ 'kdol-quick-add--selected': !!quickPriceSelected[getQuickPriceOffer('home', row.variants[configuration.id].id, configuration.id)?.key] }" @click="toggleQuickPriceOffer(getQuickPriceOffer('home', row.variants[configuration.id].id, configuration.id))" :aria-label="(quickPriceSelected[getQuickPriceOffer('home', row.variants[configuration.id].id, configuration.id)?.key] ? 'Bỏ ' : 'Thêm ') + row.name + ' ' + configuration.name + ' vào bảng giá'">{{ quickPriceSelected[getQuickPriceOffer('home', row.variants[configuration.id].id, configuration.id)?.key] ? '✓' : '+' }}<small v-if="Object.keys(row.variants).length > 1">{{ configuration.name }}</small></button>
+                                            </span>
                                             <span class="kdol-internet-speed">{{ row.speed }}</span>
                                             <span v-if="row.promotion" class="kdol-internet-promotion">Ưu đãi</span>
                                         </th>
@@ -2108,7 +2169,7 @@
                                 <tbody>
                                     <tr v-for="row in internetMobileRows" :key="row.plan.id" class="kdol-internet-row kdol-internet-row--mobile">
                                         <th scope="row" class="kdol-internet-package">
-                                            {{ row.name }}
+                                            <button type="button" class="kdol-quick-name" @click="quickPriceFocused = quickPriceFocused === 'mobile:' + row.plan.id ? '' : 'mobile:' + row.plan.id">{{ row.name }}</button><button v-if="quickPriceFocused === 'mobile:' + row.plan.id || quickPriceSelected[getQuickPriceOffer('mobile', row.plan.id)?.key]" type="button" class="kdol-quick-add" :class="{ 'kdol-quick-add--selected': !!quickPriceSelected[getQuickPriceOffer('mobile', row.plan.id)?.key] }" @click="toggleQuickPriceOffer(getQuickPriceOffer('mobile', row.plan.id))" :aria-label="(quickPriceSelected[getQuickPriceOffer('mobile', row.plan.id)?.key] ? 'Bỏ ' : 'Thêm ') + row.name + ' vào bảng giá'">{{ quickPriceSelected[getQuickPriceOffer('mobile', row.plan.id)?.key] ? '✓' : '+' }}</button>
                                             <span class="kdol-internet-speed">{{ row.speed }}</span>
                                         </th>
                                         <td v-if="showInternetIntegration">
@@ -2321,7 +2382,7 @@
                             <p v-if="businessIpSubtotal === null" class="text-xs text-vnpt-red mt-2" role="status">Số lượng IP phải là số nguyên từ 0 trở lên.</p>
                         </div>
                         <div class="kdol-internet-section-heading">
-                            <h3 class="kdol-internet-section-title">Gói Internet doanh nghiệp</h3>
+                            <h3 class="kdol-internet-section-title"><button type="button" class="kdol-quick-name" @click="quickPriceFocused = 'service:business'">Gói Internet doanh nghiệp</button><button v-if="quickPriceFocused === 'service:business' || isQuickPriceServiceSelected('Internet doanh nghiệp')" type="button" class="kdol-quick-add" :class="{ 'kdol-quick-add--selected': isQuickPriceServiceSelected('Internet doanh nghiệp') }" @click="toggleQuickPriceService('Internet doanh nghiệp')" aria-label="Chọn hoặc bỏ chọn toàn bộ gói Internet doanh nghiệp vào bảng giá">{{ isQuickPriceServiceSelected('Internet doanh nghiệp') ? '✓' : '+' }}</button></h3>
                             <div class="kdol-business-search">
                                 <input ref="businessInternetSearch" v-model="businessInternetQuery" type="search" class="kdol-select" placeholder="Tìm tên gói..." aria-label="Tìm gói Internet doanh nghiệp">
                                 <button v-if="businessInternetQuery" type="button" @click="businessInternetQuery = ''; $refs.businessInternetSearch.focus()" class="kdol-business-search-clear" aria-label="Xóa nội dung tìm kiếm" title="Xóa nội dung"><span aria-hidden="true">×</span></button>
@@ -2337,15 +2398,17 @@
                                 <thead><tr><th scope="col">Gói</th><th scope="col">Tốc độ</th><th scope="col">Thanh toán · VAT {{ businessInternetVat }}%</th></tr></thead>
                                 <tbody v-for="family in businessInternetSections" :key="family.id">
                                     <tr><th scope="rowgroup" colspan="3" class="kdol-business-family">
-                                        <button type="button" @click="toggleBusinessInternetFamily(family.id)" :aria-expanded="isBusinessInternetFamilyOpen(family.id)" :aria-controls="family.plans.map(plan => 'business-plan-' + plan.id).join(' ')" class="kdol-business-family-toggle">
+                                        <button type="button" @click="toggleBusinessInternetFamily(family.id); quickPriceFocused = 'business-family:' + family.id" :aria-expanded="isBusinessInternetFamilyOpen(family.id)" :aria-controls="family.plans.map(plan => 'business-plan-' + plan.id).join(' ')" class="kdol-business-family-toggle">
                                             <span aria-hidden="true">{{ isBusinessInternetFamilyOpen(family.id) ? '▾' : '▸' }}</span>
                                             <span>{{ family.label }}</span>
                                             <span class="kdol-business-family-count">{{ family.plans.length }} gói</span>
                                         </button>
+                                        <button v-if="quickPriceFocused === 'business-family:' + family.id || getQuickPriceGroupOffers('Internet doanh nghiệp', family.label).some(offer => quickPriceSelected[offer.key])" type="button" class="kdol-quick-add" @click="toggleQuickPriceGroup({ offers: getQuickPriceGroupOffers('Internet doanh nghiệp', family.label) })" :aria-label="'Chọn hoặc bỏ chọn toàn bộ ' + family.label + ' vào bảng giá'">{{ getQuickPriceGroupOffers('Internet doanh nghiệp', family.label).every(offer => quickPriceSelected[offer.key]) ? '✓' : '+' }}</button>
                                     </th></tr>
                                     <tr v-for="plan in family.plans" :key="plan.id" :id="'business-plan-' + plan.id" v-show="isBusinessInternetFamilyOpen(family.id)" class="kdol-internet-row kdol-internet-row--home" :class="{ 'kdol-business-stopped': plan.discontinued }">
                                         <th scope="row" class="kdol-business-name">
-                                            {{ plan.name }}<small v-if="plan.variantLabel">{{ plan.variantLabel }}</small>
+                                            <button type="button" class="kdol-quick-name" @click="quickPriceFocused = quickPriceFocused === 'business:' + plan.id ? '' : 'business:' + plan.id" :aria-expanded="quickPriceFocused === 'business:' + plan.id">{{ plan.name }}</button>
+                                            <button v-if="!plan.discontinued && getQuickPriceOffer('business', plan.id) && (quickPriceFocused === 'business:' + plan.id || quickPriceSelected[getQuickPriceOffer('business', plan.id)?.key])" type="button" class="kdol-quick-add" :class="{ 'kdol-quick-add--selected': !!quickPriceSelected[getQuickPriceOffer('business', plan.id)?.key] }" @click="toggleQuickPriceOffer(getQuickPriceOffer('business', plan.id))" :aria-label="(quickPriceSelected[getQuickPriceOffer('business', plan.id)?.key] ? 'Bỏ ' : 'Thêm ') + plan.name + ' vào bảng giá'">{{ quickPriceSelected[getQuickPriceOffer('business', plan.id)?.key] ? '✓' : '+' }}</button><small v-if="plan.variantLabel">{{ plan.variantLabel }}</small>
                                             <small v-if="plan.discontinued" class="text-vnpt-red">{{ plan.statusNote }}</small>
                                             <small v-if="plan.monthlyUnavailable">Chỉ bán kỳ 6/13 tháng</small>
                                             <details class="kdol-business-details" :open="businessInternetShowDetails">
@@ -2389,6 +2452,7 @@
                 <!-- CAMERA: GIÁ CƯỚC VÀ PHÍ LẮP THEO TỪNG THIẾT BỊ -->
                 <section v-else-if="activeService?.id === 'camera'" aria-labelledby="camera-title">
                     <h2 id="camera-title" class="sr-only">AI Camera VNPT</h2>
+                    <h3 class="kdol-internet-section-title"><button type="button" class="kdol-quick-name" @click="quickPriceFocused = 'service:camera'">Gói Camera</button><button v-if="quickPriceFocused === 'service:camera'" type="button" class="kdol-quick-add" @click="toggleQuickPriceService('Camera')" aria-label="Chọn hoặc bỏ chọn toàn bộ gói Camera vào bảng giá">{{ isQuickPriceServiceSelected('Camera') ? '✓' : '+' }}</button></h3>
                     <template v-if="cameraCatalog">
                         <div class="kdol-camera-heading">
                             <a :href="cameraCatalog.poster" target="_blank" rel="noopener noreferrer" class="kdol-camera-source">Xem bảng giá gốc ↗</a>
@@ -2419,7 +2483,7 @@
                                             <th scope="rowgroup" colspan="4" class="kdol-camera-group-heading">{{ group.label }}<span class="kdol-camera-group-count">{{ group.rows.length }} gói</span></th>
                                         </tr>
                                         <tr v-for="row in group.rows" :key="row.id">
-                                            <th scope="row" class="kdol-camera-package">{{ row.name }}<span class="kdol-camera-description">{{ row.description }}</span></th>
+                                            <th scope="row" class="kdol-camera-package"><button type="button" class="kdol-quick-name" @click="quickPriceFocused = quickPriceFocused === 'camera:' + row.id ? '' : 'camera:' + row.id">{{ row.name }}</button><button v-if="quickPriceFocused === 'camera:' + row.id || quickPriceSelected[getQuickPriceOffer('camera', row.id)?.key]" type="button" class="kdol-quick-add" :class="{ 'kdol-quick-add--selected': !!quickPriceSelected[getQuickPriceOffer('camera', row.id)?.key] }" @click="toggleQuickPriceOffer(getQuickPriceOffer('camera', row.id))" :aria-label="(quickPriceSelected[getQuickPriceOffer('camera', row.id)?.key] ? 'Bỏ ' : 'Thêm ') + row.name + ' vào bảng giá'">{{ quickPriceSelected[getQuickPriceOffer('camera', row.id)?.key] ? '✓' : '+' }}</button><span class="kdol-camera-description">{{ row.description }}</span></th>
                                             <td><price-amount :value="row.price">{{ formatPrice(row.price) }}</price-amount></td>
                                             <td :class="{ 'kdol-camera-free': row.installationFee === 0 }"><price-amount :value="row.installationFee">{{ row.installationFee === 0 ? 'Miễn phí' : formatPrice(row.installationFee) }}</price-amount></td>
                                             <td class="kdol-camera-total"><price-amount :value="row.total">{{ formatPrice(row.total) }}</price-amount></td>
@@ -2454,6 +2518,7 @@
                 <!-- 7. WIFI MESH -->
                 <section v-else-if="activeService?.id === 'mesh'" aria-labelledby="mesh-title">
                     <h2 id="mesh-title" class="sr-only">WiFi Mesh VNPT</h2>
+                    <h3 class="kdol-internet-section-title"><button type="button" class="kdol-quick-name" @click="quickPriceFocused = 'service:mesh'">Gói WiFi Mesh</button><button v-if="quickPriceFocused === 'service:mesh'" type="button" class="kdol-quick-add" @click="toggleQuickPriceService('WiFi Mesh')" aria-label="Chọn hoặc bỏ chọn toàn bộ gói WiFi Mesh vào bảng giá">{{ isQuickPriceServiceSelected('WiFi Mesh') ? '✓' : '+' }}</button></h3>
                     <template v-if="meshCatalog">
                         <div class="kdol-mesh-heading">
                             <a :href="meshCatalog.poster" target="_blank" rel="noopener noreferrer" class="kdol-mesh-source">Xem bảng giá gốc ↗</a>
@@ -2490,7 +2555,7 @@
                                     </thead>
                                     <tbody>
                                         <tr v-for="plan in meshQuoteRows" :key="plan.id" :class="{ 'kdol-mesh-row--restricted': plan.restricted }">
-                                            <th scope="row" :title="plan.restricted ? meshCatalog.eligibility : undefined">{{ plan.name }}</th>
+                                            <th scope="row" :title="plan.restricted ? meshCatalog.eligibility : undefined"><button type="button" class="kdol-quick-name" @click="quickPriceFocused = quickPriceFocused === 'mesh:' + plan.id ? '' : 'mesh:' + plan.id">{{ plan.name }}</button><button v-if="quickPriceFocused === 'mesh:' + plan.id || quickPriceSelected[getQuickPriceOffer('mesh', plan.id)?.key]" type="button" class="kdol-quick-add" :class="{ 'kdol-quick-add--selected': !!quickPriceSelected[getQuickPriceOffer('mesh', plan.id)?.key] }" @click="toggleQuickPriceOffer(getQuickPriceOffer('mesh', plan.id))" :aria-label="(quickPriceSelected[getQuickPriceOffer('mesh', plan.id)?.key] ? 'Bỏ ' : 'Thêm ') + plan.name + ' vào bảng giá'">{{ quickPriceSelected[getQuickPriceOffer('mesh', plan.id)?.key] ? '✓' : '+' }}</button></th>
                                             <td>{{ plan.quantity }}</td>
                                             <td class="kdol-mesh-price"><price-amount :value="plan.price">{{ formatPrice(plan.price) }}</price-amount></td>
                                         </tr>
@@ -2574,6 +2639,7 @@
                 <!-- 6. TRUYỀN HÌNH MYTV -->
                 <section v-else-if="activeService?.id === 'mytv'" aria-labelledby="mytv-title">
                     <h2 id="mytv-title" class="sr-only">Truyền hình MyTV</h2>
+                    <h3 class="kdol-internet-section-title"><button type="button" class="kdol-quick-name" @click="quickPriceFocused = 'service:mytv'">Gói MyTV</button><button v-if="quickPriceFocused === 'service:mytv'" type="button" class="kdol-quick-add" @click="toggleQuickPriceService('Truyền hình MyTV')" aria-label="Chọn hoặc bỏ chọn toàn bộ gói MyTV vào bảng giá">{{ isQuickPriceServiceSelected('Truyền hình MyTV') ? '✓' : '+' }}</button></h3>
                     <p class="kdol-mytv-intro">Các gói dành cho khách hàng sử dụng mạng VNPT.</p>
 
                     <div class="kdol-mytv-toolbar" role="group" aria-labelledby="mytv-term-label">
@@ -2614,7 +2680,8 @@
                                 </tr>
                                 <tr v-for="pkg in filteredMytvPackages" :key="pkg.id" :class="{ 'kdol-mytv-row--selected': selectedMytvPackage?.id === pkg.id }">
                                     <th scope="row">
-                                        <button type="button" class="kdol-mytv-package" :aria-pressed="selectedMytvPackage?.id === pkg.id" @click="activeMytvPackageId = pkg.id">{{ pkg.name }}</button>
+                                        <button type="button" class="kdol-mytv-package" :aria-pressed="selectedMytvPackage?.id === pkg.id" @click="activeMytvPackageId = pkg.id; quickPriceFocused = 'mytv:' + pkg.id">{{ pkg.name }}</button>
+                                        <button v-if="!pkg.discontinued && pkg.monthlyPrice !== null && (quickPriceFocused === 'mytv:' + pkg.id || quickPriceSelected[getQuickPriceOffer('mytv', pkg.id)?.key])" type="button" class="kdol-quick-add" :class="{ 'kdol-quick-add--selected': !!quickPriceSelected[getQuickPriceOffer('mytv', pkg.id)?.key] }" @click="toggleQuickPriceOffer(getQuickPriceOffer('mytv', pkg.id))" :aria-label="(quickPriceSelected[getQuickPriceOffer('mytv', pkg.id)?.key] ? 'Bỏ ' : 'Thêm ') + pkg.name + ' vào bảng giá'">{{ quickPriceSelected[getQuickPriceOffer('mytv', pkg.id)?.key] ? '✓' : '+' }}</button>
                                     </th>
                                     <td>{{ pkg.channelCount }}</td>
                                     <td class="kdol-mytv-highlights"><span v-for="(part, index) in getMytvHighlightParts(pkg.highlights)" :key="index" :class="{ 'kdol-mytv-highlight': part.emphasized }">{{ part.text }}</span></td>
@@ -2697,6 +2764,16 @@
                             </button>
                         </span>
                         <span v-else><slot></slot></span>`
+                },
+                QuickPriceInline: {
+                    props: { offer: Object, label: String, selectedOffers: Object },
+                    emits: ['toggle'],
+                    data() { return { focused: false }; },
+                    computed: { selected() { return Boolean(this.offer && this.selectedOffers?.[this.offer.key]); } },
+                    template: `<span class="kdol-quick-inline">
+                        <button v-if="offer" type="button" class="kdol-quick-name" :aria-expanded="focused || selected" @click="focused = !focused">{{ label }}</button><span v-else>{{ label }}</span>
+                        <button v-if="offer && (focused || selected)" type="button" class="kdol-quick-add" :class="{ 'kdol-quick-add--selected': selected }" :aria-label="(selected ? 'Bỏ ' : 'Thêm ') + label + ' vào bảng giá'" @click="$emit('toggle', offer)">{{ selected ? '✓' : '+' }}</button>
+                    </span>`
                 }
             },
             provide() { return { priceCalculator: this }; },
@@ -2705,11 +2782,20 @@
                     isLoading: true,
                     toastMessage: '',
                     addressCatalog: null,
+                    transactionOffices: window.KDOL_TRANSACTION_OFFICES?.records || [],
                     addressLoading: false,
                     addressError: '',
                     addressQuery: '',
                     addressLimit: 50,
                     addressCopyMessage: '',
+                    quickPriceFocused: '',
+                    quickPriceQuery: '',
+                    quickPriceCustomer: '',
+                    quickPriceContact: '',
+                    quickPriceSelected: {},
+                    quickPricePreview: false,
+                    quickPriceError: '',
+                    quickPriceSourcePlans: [],
                     calculatorEntry: '0',
                     calculatorInThousands: false,
                     calculatorTokens: [],
@@ -2948,11 +3034,35 @@
                 },
                 addressMatches() {
                     if (!this.addressCatalog || !this.addressQuery.trim()) return [];
-                    return window.KDOL_ADDRESS_SEARCH.search(this.addressCatalog.records, this.addressQuery);
+                    return window.KDOL_ADDRESS_SEARCH.search(this.addressCatalog.records, this.addressQuery, '', '', this.transactionOffices);
                 },
                 visibleAddresses() {
                     return this.addressMatches.slice(0, this.addressLimit);
                 },
+                currentCnttQuickOffers() {
+                    const kind = this.activeService?.id;
+                    const lists = {
+                        cks: () => this.activeCksSubTab === 'token' ? ['vnptca', this.currentVnptCaPlans] : this.isSmartCaUsage ? ['smartca-usage', this.smartCaUsagePlans] : ['smartca', this.currentSmartCaPlans],
+                        bhxh: () => ['bhxh', this.currentBhxhPlans],
+                        hddt: () => this.activeHddtMainTab === 'invoice' ? ['invoice', this.currentInvoicePlans] : this.activeHddtMainTab === 'inbot' ? ['inbot', this.currentInbotPlans] : ['pos', this.currentPosPlans],
+                        econtract: () => ['econtract', this.currentEcontractPlans],
+                        hkd: () => ['hkd', this.currentHkdPlans],
+                        bienlai: () => ['receipt', this.receiptTablePlans],
+                        cloud: () => ['cloud', this.cloudQuote.valid ? [this.cloudQuote] : []]
+                    };
+                    const [type, plans] = lists[kind]?.() || ['', []];
+                    return (plans || []).map(plan => window.KDOL_QUICK_PRICE.liveOffer(this, type, plan)).filter(Boolean);
+                },
+                quickPriceOffers() {
+                    const live = this.currentCnttQuickOffers;
+                    const liveServices = new Set(live.map(offer => offer.service));
+                    const offers = [...window.KDOL_QUICK_PRICE.offers(this).filter(offer => !liveServices.has(offer.service)), ...live];
+                    const keys = new Set(offers.map(offer => offer.key));
+                    return [...offers, ...Object.values(this.quickPriceSelected).filter(offer => !keys.has(offer.key))];
+                },
+                quickPriceGroups() { return window.KDOL_QUICK_PRICE.groups(this.quickPriceOffers, this.quickPriceQuery); },
+                quickPriceSelection() { return Object.values(this.quickPriceSelected); },
+                quickPricePages() { return window.KDOL_QUICK_PRICE.paginate(this.quickPriceSelection); },
                 selectedCameraPeriod() {
                     return this.cameraCatalog?.periods.find(period => period.id === this.activeCameraTermId) || this.cameraCatalog?.periods[0] || null;
                 },
@@ -3996,6 +4106,52 @@
                     this.$nextTick(() => this.$refs.addressQueryInput.focus());
                     await this.loadAddressCatalog();
                 },
+                openQuickPrice() {
+                    this.quickPricePreview = false;
+                    this.quickPriceError = '';
+                    this.$refs.quickPriceDialog.showModal();
+                },
+                closeQuickPrice() { this.$refs.quickPriceDialog.close(); },
+                toggleQuickPriceOffer(offer) {
+                    if (!offer) return;
+                    const next = { ...this.quickPriceSelected };
+                    if (next[offer.key]) delete next[offer.key]; else next[offer.key] = offer;
+                    this.quickPriceSelected = next;
+                },
+                toggleQuickPriceGroup(group) {
+                    const next = { ...this.quickPriceSelected };
+                    const all = group.offers.every(offer => next[offer.key]);
+                    for (const offer of group.offers) { if (all) delete next[offer.key]; else next[offer.key] = offer; }
+                    this.quickPriceSelected = next;
+                },
+                getQuickPriceOffer(type, id, configuration = '') {
+                    return this.quickPriceOffers.find(offer => offer.key.startsWith(type + ':' + id + (configuration ? ':' + configuration + ':' : ':')));
+                },
+                getQuickPriceGroupOffers(service, group) {
+                    return this.quickPriceOffers.filter(offer => offer.service === service && offer.group === group);
+                },
+                isQuickPriceServiceSelected(service) {
+                    const offers = this.quickPriceOffers.filter(offer => offer.service === service);
+                    return offers.length > 0 && offers.every(offer => this.quickPriceSelected[offer.key]);
+                },
+                toggleQuickPriceService(service) {
+                    const offers = this.quickPriceOffers.filter(offer => offer.service === service);
+                    if (offers.length) this.toggleQuickPriceGroup({ offers });
+                },
+                getQuickPriceColumns(group) { return window.KDOL_QUICK_PRICE.tableColumns(group); },
+                getQuickPriceRows(group) { return window.KDOL_QUICK_PRICE.tableRows(group); },
+                getCnttQuickPriceOffer(kind, plan) { return window.KDOL_QUICK_PRICE.liveOffer(this, kind, plan); },
+                async downloadQuickPricePage(index) {
+                    try { await window.KDOL_QUICK_PRICE.download(this.quickPricePages[index], index, this.quickPricePages.length, this.quickPriceCustomer, this.quickPriceContact); this.quickPriceError = ''; }
+                    catch (error) { this.quickPriceError = 'Không xuất được ảnh. Vui lòng thử lại.'; }
+                },
+                async downloadAllQuickPricePages() {
+                    for (let index = 0; index < this.quickPricePages.length; index++) await this.downloadQuickPricePage(index);
+                },
+                downloadQuickPriceWord() {
+                    try { window.KDOL_QUICK_PRICE_WORD.download(this.quickPricePages, this.quickPriceCustomer, this.quickPriceContact); this.quickPriceError = ''; }
+                    catch (error) { this.quickPriceError = 'Không xuất được Word. Vui lòng thử lại.'; }
+                },
                 closeAddressLookup() {
                     this.$refs.addressDialog.close();
                     this.$refs.addressTrigger.focus();
@@ -4029,6 +4185,18 @@
                 },
                 getAddressArea(record) {
                     return window.KDOL_ADDRESS_SEARCH.classify(record);
+                },
+                getAddressOffices(record) {
+                    return window.KDOL_ADDRESS_SEARCH.officesFor(record, this.transactionOffices);
+                },
+                async copyTransactionOffice(office) {
+                    const text = [office.name, `${office.address}, TP. Hồ Chí Minh`, office.hours, office.mapsUrl].join('\n');
+                    try {
+                        await navigator.clipboard.writeText(text);
+                        this.addressCopyMessage = `Đã sao chép thông tin ${office.name}.`;
+                    } catch (error) {
+                        this.addressCopyMessage = 'Không sao chép được. Bạn có thể chọn và sao chép thông tin điểm giao dịch.';
+                    }
                 },
                 async copyAddress(record) {
                     const text = `${record.wardName}, ${record.provinceName}`;
@@ -4089,6 +4257,7 @@
                         }).sort((a, b) => Number(a.id === 'cntt') - Number(b.id === 'cntt'));
                         
                         const { data: dbPlans } = await supabaseClient.from('plans').select('*');
+                        this.quickPriceSourcePlans = dbPlans || [];
 
                         // Internet: giữ nguyên giá và quyền lợi của từng nhóm cấu hình.
                         const groupedInternet = {};
