@@ -61,16 +61,20 @@ test('Internet source retains Home Cam metadata and prices independently of sale
     assert.equal(JSON.stringify(app.data.plans), original);
 });
 
-test('new Home Cam plans use existing prepayment and one-time Internet/Camera setup rules', async () => {
+test('Home Cam plans waive Camera setup from six months and retain one-time Internet setup', async () => {
     const { state } = loadInternet();
     await state.fetchData();
     for (const region of ['nt', 'noi']) for (const months of [1, 3, 6, 12]) {
         state.activeInternetRegion = region; state.internetMonths = months;
+        assert.equal(state.internetCameraSetupFeeAvailable, months < 6);
         for (const internetSetup of [false, true]) for (const cameraSetup of [false, true]) {
             state.includeInternetSetupFee = internetSetup; state.includeInternetCameraSetupFee = cameraSetup;
+            const term = months === 12 ? '12-13 tháng' : months + ' tháng';
+            assert.equal(state.internetPriceHeading, internetSetup || (cameraSetup && months < 6)
+                ? `Tổng ${term} (đ)` : months === 1 ? 'Giá gói (đ/tháng)' : `Giá ${term} (đ)`);
             for (const name of ['Home Cam Canh', 'Home Cam 1']) {
                 const row = state.internetMatrixRows.find(row => row.name === name);
-                const expected = prices[region][name] * months + (internetSetup ? 300000 : 0) + (cameraSetup ? 100000 : 0);
+                const expected = prices[region][name] * months + (internetSetup ? 300000 : 0) + (cameraSetup && months < 6 ? 100000 : 0);
                 const plan = row.variants[name === 'Home Cam Sành' ? '1mesh' : 'none'];
                 assert.equal(state.calculateInternetTotal(plan.price, row.hasCamera), expected);
                 assert.equal(state.formatInternetAmount(plan.price, row.hasCamera), new Intl.NumberFormat('vi-VN').format(expected));
@@ -105,7 +109,7 @@ test('Home Cam Mật retains its outside-city source data but is removed from sa
     assert.doesNotMatch(row.benefits, /Mesh/i);
     for (const months of [1, 3, 6, 12]) for (const internet of [false, true]) for (const camera of [false, true]) {
         state.internetMonths = months; state.includeInternetSetupFee = internet; state.includeInternetCameraSetupFee = camera;
-        assert.equal(state.calculateInternetTotal(row.variants.none.price, row.hasCamera), 220000 * months + (internet ? 300000 : 0) + (camera ? 100000 : 0));
+        assert.equal(state.calculateInternetTotal(row.variants.none.price, row.hasCamera), 220000 * months + (internet ? 300000 : 0) + (camera && months < 6 ? 100000 : 0));
     }
     state.activeInternetRegion = 'noi';
     assert.equal(state.internetMatrixRows.some(row => row.name === 'Home Cam Mật'), false);
@@ -138,7 +142,7 @@ test('requested Excel additions have exact regional availability, features, colu
             } else assert.equal(row.benefitsFull, '_');
             for (const months of [1, 3, 6, 12]) for (const internetSetup of [false, true]) for (const cameraSetup of [false, true]) {
                 state.internetMonths = months; state.includeInternetSetupFee = internetSetup; state.includeInternetCameraSetupFee = cameraSetup;
-                assert.equal(state.calculateInternetTotal(price, row.hasCamera), price * months + (internetSetup ? 300000 : 0) + (camera && cameraSetup ? 100000 : 0));
+                assert.equal(state.calculateInternetTotal(price, row.hasCamera), price * months + (internetSetup ? 300000 : 0) + (camera && cameraSetup && months < 6 ? 100000 : 0));
             }
         }
         const canh = state.internetMatrixRows.find(row => row.name === 'Home Cam Canh');

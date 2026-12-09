@@ -262,6 +262,9 @@
 .kdol-address-controls { flex-shrink: 0; padding: 0 1rem 0.75rem; }
 .kdol-address-input { display: block; width: 100%; min-width: 0; min-height: 2.75rem; padding: 0.625rem 0.75rem; border: 1px solid #cbd5e1; border-radius: var(--kdol-radius-lg); background: white; color: #1e293b; font-size: 0.875rem; }
 .kdol-address-input::placeholder { color: #64748b; }
+.kdol-address-hint { margin-top: 0.5rem; color: #64748b; font-size: 0.75rem; line-height: 1.25rem; }
+.kdol-address-copy-status { color: var(--kdol-color-primary); font-size: 0.75rem; line-height: 1.25rem; }
+.kdol-address-copy-status:not(:empty) { margin-top: 0.375rem; }
 .kdol-address-results { flex: 1 1 auto; min-height: 0; padding: 0 1rem 1rem; overflow-y: auto; overscroll-behavior: contain; }
 .kdol-address-count { padding: 0.375rem 0 0.75rem; color: #475569; font-size: 0.8125rem; font-weight: 600; }
 .kdol-address-list { margin: 0; padding: 0; list-style: none; }
@@ -277,9 +280,19 @@
 .kdol-address-comparison .kdol-address-province { color: #64748b; font-size: 0.75rem; }
 .kdol-address-origin + .kdol-address-origin { margin-top: 0.625rem; }
 .kdol-address-origin .kdol-address-province { display: block; }
+.kdol-address-copy { flex: 0 0 auto; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--kdol-color-border-light); border-radius: var(--kdol-radius-lg); background: var(--kdol-color-primary-light); color: var(--kdol-color-primary); font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+.kdol-address-copy:hover { background: var(--kdol-color-control); }
+.kdol-address-streets { grid-column: 1 / -1; min-width: 0; width: 100%; border: 1px solid var(--kdol-color-border); border-radius: var(--kdol-radius-lg); }
+.kdol-address-streets summary { padding: 0.625rem 0.75rem; color: var(--kdol-color-primary); font-size: 0.8125rem; line-height: 1.25rem; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+.kdol-address-street-list { max-height: 18rem; margin: 0; padding: 0 0.75rem; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+.kdol-address-street { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.625rem 0; border-top: 1px solid var(--kdol-color-border); }
+.kdol-address-street-info { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.kdol-address-street-name { font-size: 0.875rem; line-height: 1.375rem; font-weight: 600; }
+.kdol-address-street-note { margin-top: 0.25rem; color: #475569; font-size: 0.8125rem; line-height: 1.25rem; white-space: pre-line; }
+.kdol-address-street-kind { margin-top: 0.25rem; color: #64748b; font-size: 0.6875rem; line-height: 1rem; }
 .kdol-address-empty { padding: 2rem 0.75rem; color: #64748b; font-size: 0.875rem; text-align: center; }
 .kdol-address-more { display: block; min-height: 2.75rem; margin: 0.75rem auto 0; padding: 0.5rem 1rem; border: 1px solid var(--kdol-color-border-light); border-radius: var(--kdol-radius-lg); background: var(--kdol-color-primary-light); color: var(--kdol-color-primary); font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
-.kdol-address-dialog :is(button, input):focus-visible { outline: 2px solid var(--kdol-color-primary); outline-offset: 2px; }
+.kdol-address-dialog :is(button, input, summary):focus-visible { outline: 2px solid var(--kdol-color-primary); outline-offset: 2px; }
 
 /* Tiêu đề và khung cấu hình dùng chung giữa các dịch vụ. */
 .kdol-service-title {
@@ -1414,6 +1427,52 @@ input.kdol-leased-period-slider::-webkit-slider-thumb { width: 1.375rem; height:
     .kdol-copy-button:hover { transform: translateY(-1px); }
 }
 
+/* Thư viện Fiber độc lập tại /tracuufiber. */
+.kdol-fiber-body { margin: 0; background: var(--kdol-color-control); color: #1e293b; font: 1rem/1.5 Arial, sans-serif; }
+.kdol-fiber-body * { box-sizing: border-box; }
+.kdol-fiber-body [hidden] { display: none; }
+.kdol-fiber-header { color: white; background: var(--kdol-color-primary); }
+.kdol-fiber-header-inner { display: flex; align-items: center; gap: 1rem; max-width: 76rem; margin: 0 auto; padding: 1rem; font-size: 0.875rem; }
+.kdol-fiber-brand { padding-right: 1rem; border-right: 1px solid rgb(255 255 255 / 0.35); font-size: 1.375rem; font-weight: 700; letter-spacing: 0.05em; }
+.kdol-fiber-main { max-width: 76rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.kdol-fiber-intro { margin-bottom: 1.25rem; }
+.kdol-fiber-eyebrow { margin: 0 0 0.375rem; color: var(--kdol-color-primary); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; }
+.kdol-fiber-intro h1 { margin: 0; color: #123454; font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.25; }
+.kdol-fiber-intro > p:last-child { margin: 0.75rem 0 0; color: #475569; }
+.kdol-fiber-panel { margin-bottom: 1rem; padding: 1rem; border: 1px solid var(--kdol-color-border); border-radius: var(--kdol-radius-control); background: white; box-shadow: var(--kdol-shadow-sm); }
+.kdol-fiber-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
+.kdol-fiber-field { display: flex; flex: 1 1 9rem; flex-direction: column; gap: 0.375rem; min-width: 0; font-size: 0.875rem; font-weight: 600; }
+.kdol-fiber-field--query { flex: 1 1 100%; }
+.kdol-fiber-field :is(input, select) { width: 100%; min-width: 0; min-height: 2.875rem; padding: 0.625rem 0.75rem; border: 1px solid #cbd5e1; border-radius: var(--kdol-radius-lg); background: white; color: #1e293b; font: 1rem Arial, sans-serif; }
+.kdol-fiber-field select { appearance: none; padding-right: 2.25rem; background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23475569' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.75rem center; }
+.kdol-fiber-body :is(button, input, select):focus-visible { outline: 2px solid var(--kdol-color-primary); outline-offset: 3px; }
+.kdol-fiber-reset, .kdol-fiber-more { min-height: 2.875rem; padding: 0.625rem 1rem; border: 1px solid var(--kdol-color-border-light); border-radius: var(--kdol-radius-lg); color: var(--kdol-color-primary); background: var(--kdol-color-primary-light); font: 600 0.875rem Arial, sans-serif; cursor: pointer; }
+.kdol-fiber-reset:hover, .kdol-fiber-more:hover { background: var(--kdol-color-control); }
+.kdol-fiber-hint { margin: 0.75rem 0 0; color: #64748b; font-size: 0.8125rem; }
+.kdol-fiber-hint:empty { display: none; }
+.kdol-fiber-groups { display: flex; gap: 0.5rem; margin-top: 1rem; padding: 0.25rem; overflow-x: auto; }
+.kdol-fiber-group { flex: 0 0 auto; min-height: 2.75rem; max-width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--kdol-color-border); border-radius: var(--kdol-radius-lg); color: #475569; background: white; font: 600 0.875rem/1.25rem Arial, sans-serif; cursor: pointer; }
+.kdol-fiber-group-scroll-hint { margin: 0.375rem 0 0; color: #64748b; font-size: 0.75rem; }
+.kdol-fiber-group:hover { background: var(--kdol-color-control); }
+.kdol-fiber-group[aria-pressed="true"] { border-color: var(--kdol-color-primary); color: white; background: var(--kdol-color-primary); }
+.kdol-fiber-tags { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.375rem; }
+.kdol-fiber-tag { display: inline-block; padding: 0.125rem 0.375rem; border-radius: var(--kdol-radius-sm); color: var(--kdol-color-primary); background: var(--kdol-color-primary-light); font-size: 0.75rem; line-height: 1.125rem; font-weight: 400; }
+.kdol-fiber-notice { margin: 0 0 1rem; padding: 1rem; border-left: 3px solid var(--kdol-color-primary); border-radius: 0 var(--kdol-radius-lg) var(--kdol-radius-lg) 0; background: var(--kdol-color-primary-light); color: #254768; font-size: 0.875rem; }
+.kdol-fiber-notice p { margin: 0.375rem 0 0; }
+.kdol-fiber-results-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
+.kdol-fiber-results-heading h2 { margin: 0; font-size: 1.125rem; }
+.kdol-fiber-results-heading p { margin: 0; color: #64748b; font-size: 0.875rem; }
+.kdol-fiber-empty { margin: 0; padding: 2rem 0.75rem; color: #64748b; text-align: center; }
+.kdol-fiber-table { display: block; width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.kdol-fiber-table thead, .kdol-fiber-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.kdol-fiber-table tbody { display: grid; gap: 0.875rem; }
+.kdol-fiber-table tr { display: block; padding: 0.75rem; border: 1px solid var(--kdol-color-border); border-radius: var(--kdol-radius-lg); }
+.kdol-fiber-table th[scope="row"] { display: block; padding: 0 0 0.75rem; color: #123454; font-size: 1rem; text-align: left; overflow-wrap: anywhere; }
+.kdol-fiber-table td { display: flex; justify-content: space-between; gap: 1rem; padding: 0.375rem 0; border-top: 1px solid var(--kdol-color-border); text-align: right; overflow-wrap: anywhere; }
+.kdol-fiber-table td::before { content: attr(data-label); flex-shrink: 0; color: #475569; text-align: left; }
+.kdol-fiber-missing { color: #64748b; font-size: 0.8125rem; }
+.kdol-fiber-more { display: block; margin: 1rem auto 0; }
+
 /* Cùng breakpoint sm, md và xl với Tailwind hiện tại. */
 @media (max-width: 767px) {
     .kdol-tabs--mobile-row { flex-wrap: nowrap; overflow-x: auto; }
@@ -1437,6 +1496,19 @@ input.kdol-leased-period-slider::-webkit-slider-thumb { width: 1.375rem; height:
 }
 
 @media (min-width: 768px) {
+    .kdol-fiber-main { padding-top: 2rem; }
+    .kdol-fiber-panel { padding: 1.25rem; }
+    .kdol-fiber-groups { flex-wrap: wrap; overflow-x: visible; }
+    .kdol-fiber-group-scroll-hint { display: none; }
+    .kdol-fiber-field { flex: 0 1 13rem; }
+    .kdol-fiber-field--query { flex: 1 1 20rem; }
+    .kdol-fiber-table { display: table; table-layout: fixed; }
+    .kdol-fiber-table thead { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; background: var(--kdol-color-surface-muted); }
+    .kdol-fiber-table tbody { display: table-row-group; }
+    .kdol-fiber-table tr { display: table-row; padding: 0; border: 0; border-radius: 0; }
+    .kdol-fiber-table :is(th, td), .kdol-fiber-table th[scope="row"] { display: table-cell; padding: 0.875rem 0.75rem; border-bottom: 1px solid var(--kdol-color-border); font-size: 0.875rem; text-align: left; vertical-align: top; }
+    .kdol-fiber-table th:first-child { width: 37%; }
+    .kdol-fiber-table td::before { display: none; }
     .kdol-nav-item { border-bottom: 1px solid var(--kdol-color-border); }
     .kdol-nav-button { padding: 1rem; white-space: normal; }
     .kdol-nav-button::after { inset: 0 auto 0 0; width: 3px; height: auto; transform: scaleY(0); transform-origin: top; }

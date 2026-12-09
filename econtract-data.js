@@ -13,7 +13,7 @@ window.KDOL_ECONTRACT = {
     ekycUnitPrice: 3000,
     storageUnitPrice: 90000,
     storageUnitMB: 250,
-    storageYears: 10,
+    storagePeriod: 'tháng',
     customerConditions: [
         { id: 'quantity', label: 'Theo số hợp đồng, không có điều kiện khách hàng riêng', serviceDiscount: 0, saasSetupDiscount: 0, onpremSetupDiscount: 0 },
         { id: 'existing', label: 'Khách hàng hiện hữu còn lại của VNPT', serviceDiscount: 10, saasSetupDiscount: 10, onpremSetupDiscount: 10 },

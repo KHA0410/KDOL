@@ -245,3 +245,72 @@ test('lookup opens the dialog and returns keyboard focus when closed', async () 
     assert.equal(state.$refs.addressDialog.open, false);
     assert.ok(triggerFocus);
 });
+
+test('browser catalog excludes internal ward and street identifiers, and internal-code search is disabled', () => {
+    const publicData = JSON.stringify(catalog);
+    for (const field of ['sourceCodes', 'sourceCodesSource', 'streetSources', 'streetId', 'wardId', 'ma_phuong', 'phuong_id', 'phuong_id_neo', 'tinh_id']) {
+        assert.ok(!publicData.includes(`"${field}"`), field);
+    }
+    assert.equal(engine.search(catalog.records, 'HCM089').length, 0);
+    assert.equal(engine.search(catalog.records, '1531864').length, 0);
+});
+
+test('address copying includes only the public address', async () => {
+    const { state, copied, watch } = loadPricing({}, files);
+    const row = engine.search(catalog.records, 'phuong hoa hung')[0];
+    await state.copyAddress(row);
+    assert.equal(copied(), 'Phường Hoà Hưng, Tp Hồ Chí Minh');
+    assert.equal(state.addressCopyMessage, 'Đã sao chép địa chỉ Phường Hoà Hưng.');
+    watch.addressQuery.call(state);
+    assert.equal(state.addressCopyMessage, '');
+});
+
+test('street catalog retains all 243 public entries and source groups under the correct wards', () => {
+    const wards = catalog.records.filter(row => row.streets);
+    assert.equal(wards.length, 2);
+    const vungTau = wards.find(row => row.wardName === 'Phường Vũng Tàu');
+    const hoaHung = wards.find(row => row.wardName === 'Phường Hoà Hưng');
+    assert.equal(vungTau.streets.length, 169);
+    assert.equal(hoaHung.streets.length, 74);
+    assert.equal(hoaHung.streets.filter(row => row.sourceGroup === 'dsPho').length, 39);
+    assert.equal(hoaHung.streets.filter(row => row.sourceGroup === 'dsKhu').length, 35);
+});
+
+test('street searches support Vietnamese, accent-free text and mixed ward/province names', () => {
+    for (const query of ['Cao Thắng Nối Dài', 'cao thang noi dai', 'cao thang noi dai hoa hung', 'phuong hoa hung duong cao thang noi dai ho chi minh']) {
+        const results = engine.search(catalog.records, query);
+        assert.equal(results.length, 1, query);
+        assert.equal(results[0].wardName, 'Phường Hoà Hưng');
+        assert.equal(results[0].matchedStreets.length, 1, query);
+        const street = results[0].matchedStreets[0];
+        assert.equal(street.note, 'số chẵn: 198 đến 480\nsố lẻ: 171 đến 199');
+        assert.equal(results[0].matchedOrigins.length, results[0].origins.length);
+    }
+    assert.ok(engine.search(catalog.records, 'duong 3 thang 2').some(row => row.matchedStreets?.some(street => street.streetName === 'Ðường 3 tháng 2')));
+    assert.ok(engine.search(catalog.records, 'Gold Sea').some(row => row.wardName === 'Phường Vũng Tàu'));
+    assert.ok(engine.search(catalog.records, 'Block Iris').some(row => row.matchedStreets?.some(street => street.sourceGroup === 'dsKhu')));
+    assert.equal(engine.search(catalog.records, 'cao thang noi dai', '01').length, 0);
+    assert.equal(engine.search(catalog.records, 'so chan 198').length, 0);
+});
+
+test('same street name retains every supplied segment and multiple wards without mutating the catalog', () => {
+    const original = JSON.stringify(catalog.records);
+    const baCu = engine.search(catalog.records, 'duong ba cu').find(row => row.wardName === 'Phường Vũng Tàu');
+    assert.ok(baCu.matchedStreets.length > 1);
+    assert.ok(baCu.matchedStreets.some(row => row.note.includes('Phường 1')));
+    assert.ok(baCu.matchedStreets.some(row => row.note.includes('Phường 3')));
+    const shared = catalog.records.filter(row => row.streets).map(row => ({
+        ...row, streets: [{ ...row.streets[0], streetName: 'Đường Trùng Tên' }]
+    }));
+    assert.equal(engine.search(shared, 'trung ten').length, 2);
+    assert.equal(JSON.stringify(catalog.records), original);
+});
+
+test('street copying includes destination ward and the original range note without internal IDs', async () => {
+    const { state, copied } = loadPricing({}, files);
+    const row = engine.search(catalog.records, 'cao thang noi dai')[0];
+    const street = row.matchedStreets[0];
+    await state.copyAddressStreet(row, street);
+    assert.equal(copied(), 'Đường Cao Thắng Nối Dài, Phường Hoà Hưng, Tp Hồ Chí Minh\nGhi chú: số chẵn: 198 đến 480\nsố lẻ: 171 đến 199');
+    assert.equal(state.addressCopyMessage, 'Đã sao chép Đường Cao Thắng Nối Dài.');
+});

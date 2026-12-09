@@ -37,7 +37,7 @@ Các add-on dưới đây dùng được cho cả SaaS và OnPremise, không b�
 | SMS OTP Brandname chung VNPT eContract / V.eContract | 800đ/tin | Nhập số tin nhắn |
 | SMS OTP Brandname riêng doanh nghiệp | Theo chính sách SMS Brandname | Khi có số tin phải nhập đơn giá thực tế riêng; không tự lấy giá 800đ |
 | VNPT eKYC-eContract | 3.000đ/lượt ký | OCR 2 mặt giấy tờ và Face Matching; tính cả lượt thành công và không thành công |
-| 250MB-eContract | 90.000đ/gói 250 MB | Lưu trữ 10 năm |
+| 250MB-eContract | 90.000đ/250 MB/tháng | Theo xác nhận mới nhất của người dùng; tổng add-on tính phí lưu trữ 1 tháng |
 
 VNPT-CA và VNPT SmartCA đã tích hợp vào hệ thống; khách hàng dùng USB Token hoặc ứng dụng SmartCA để ký. Cước chữ ký số/chứng thư theo dịch vụ tương ứng, không tự cộng vào giá phần mềm eContract.
 

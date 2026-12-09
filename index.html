@@ -39,8 +39,8 @@
     <script src="leased-line-pricing.js?v=20261123-2"></script>
     <script src="fiber-renewal-data.js?v=20261118-3"></script>
     <script src="address-regions.js?v=20261118-2"></script>
-    <script src="address-search.js?v=20261118-4"></script>
-    <link rel="stylesheet" href="styles.css?v=20261204-invoice-info">
+    <script src="address-search.js?v=20261208-public-addresses"></script>
+    <link rel="stylesheet" href="styles.css?v=20261208-public-addresses">
 </head>
 <body class="bg-gray-100 h-screen flex flex-col font-sans">
     <div id="app" v-cloak class="flex flex-col h-full overflow-hidden" @click="dismissCalculatorPrice">
@@ -88,8 +88,10 @@
                     </button>
                 </div>
                 <div class="kdol-address-controls">
-                    <label for="address-query" class="sr-only">Tìm địa chỉ trước hoặc sau sáp nhập</label>
-                    <input ref="addressQueryInput" id="address-query" v-model="addressQuery" class="kdol-address-input" type="search" placeholder="Nhập địa chỉ cũ hoặc mới…" autocomplete="off" spellcheck="false">
+                    <label for="address-query" class="sr-only">Tìm địa chỉ, tên đường hoặc chung cư</label>
+                    <input ref="addressQueryInput" id="address-query" v-model="addressQuery" class="kdol-address-input" type="search" placeholder="Nhập địa chỉ, tên đường hoặc chung cư…" autocomplete="off" spellcheck="false" aria-describedby="address-street-hint">
+                    <p id="address-street-hint" class="kdol-address-hint">Đường/chung cư: hiện có dữ liệu Phường Vũng Tàu và Phường Hòa Hưng. Kết quả theo danh mục đã cung cấp; đối chiếu ghi chú số nhà nếu có.</p>
+                    <p class="kdol-address-copy-status" role="status" aria-live="polite" aria-atomic="true">{{ addressCopyMessage }}</p>
                 </div>
                 <div class="kdol-address-results" :aria-busy="addressLoading">
                     <p v-if="addressLoading" class="kdol-address-empty" role="status">Đang tải danh mục địa chỉ…</p>
@@ -97,15 +99,28 @@
                         <p>{{ addressError }}</p>
                         <button type="button" class="kdol-address-more" @click="loadAddressCatalog">Thử lại</button>
                     </div>
-                    <p v-else-if="!addressQuery.trim()" class="kdol-address-empty">Nhập địa chỉ để tra cứu.</p>
+                    <p v-else-if="!addressQuery.trim()" class="kdol-address-empty">Nhập địa chỉ hoặc tên đường để tra cứu.</p>
                     <template v-else-if="addressCatalog">
                         <p class="kdol-address-count" role="status" aria-live="polite">{{ addressMatches.length.toLocaleString('vi-VN') }} kết quả</p>
-                        <p v-if="!addressMatches.length" class="kdol-address-empty">Không tìm thấy địa chỉ phù hợp.</p>
+                        <p v-if="!addressMatches.length" class="kdol-address-empty">Không tìm thấy trong dữ liệu hiện có. Dữ liệu đường/chung cư mới có tại hai phường nêu trên.</p>
                         <ol v-else class="kdol-address-list">
                             <li v-for="record in visibleAddresses" :key="record.wardCode" class="kdol-address-card">
+                                <details v-if="record.streets?.length" :key="record.wardCode + ':' + addressQuery" class="kdol-address-streets" :open="!!record.matchedStreets?.length">
+                                    <summary>{{ record.matchedStreets?.length ? 'Đường/khu/chung cư khớp' : 'Danh mục đường/khu/chung cư' }} ({{ (record.matchedStreets || record.streets).length }}) · {{ record.wardName }}</summary>
+                                    <ol class="kdol-address-street-list">
+                                        <li v-for="(street, streetIndex) in (record.matchedStreets || record.streets)" :key="streetIndex" class="kdol-address-street">
+                                            <div class="kdol-address-street-info">
+                                                <p class="kdol-address-street-name">{{ street.streetName }}</p>
+                                                <p v-if="street.note" class="kdol-address-street-note">{{ street.note }}</p>
+                                                <p class="kdol-address-street-kind">{{ street.sourceGroup === 'dsKhu' ? 'Khu/chung cư' : street.sourceGroup === 'dsAp' ? 'Ấp' : 'Đường/chung cư' }}</p>
+                                            </div>
+                                            <button type="button" class="kdol-address-copy" :aria-label="'Sao chép đường ' + street.streetName" @click="copyAddressStreet(record, street)">Sao chép</button>
+                                        </li>
+                                    </ol>
+                                </details>
                                 <dl class="kdol-address-comparison">
                                     <div>
-                                        <dt>{{ record.origins?.length ? 'Trước sáp nhập' : 'Trước · quận/huyện cũ' }}</dt>
+                                        <dt>{{ record.matchedStreets?.length ? 'Các địa bàn trước sáp nhập của phường' : record.origins?.length ? 'Trước sáp nhập' : 'Trước · quận/huyện cũ' }}</dt>
                                         <dd v-for="(origin, index) in (record.matchedOrigins || record.origins || [])" :key="index" class="kdol-address-origin">
                                             {{ [origin.wardName, origin.districtName].filter(Boolean).join(', ') }}
                                             <span class="kdol-address-province">{{ origin.provinceName }}</span>
@@ -115,6 +130,7 @@
                                     <div><dt>Sau sáp nhập</dt><dd>{{ record.wardName }}</dd><dd class="kdol-address-province">{{ record.provinceName }}</dd></div>
                                 </dl>
                                 <span :class="['kdol-address-tag', 'kdol-address-tag--' + getAddressArea(record).id]">{{ getAddressArea(record).label }}</span>
+                                <button type="button" class="kdol-address-copy" :aria-label="'Sao chép địa chỉ ' + record.wardName" @click="copyAddress(record)">Sao chép địa chỉ</button>
                             </li>
                         </ol>
                         <button v-if="addressMatches.length > addressLimit" type="button" class="kdol-address-more" @click="addressLimit += 50">Xem thêm {{ Math.min(50, addressMatches.length - addressLimit) }} kết quả</button>
@@ -1414,7 +1430,7 @@
                                         </div>
                                         <div class="kdol-addon-item">
                                             <div class="kdol-addon-row">
-                                                <label for="econtract-storage-count" class="kdol-addon-label">Lưu trữ<span>{{ formatPrice(econtractCatalog.storageUnitPrice) }}/{{ econtractCatalog.storageUnitMB }} MB · {{ econtractCatalog.storageYears }} năm</span></label>
+                                                <label for="econtract-storage-count" class="kdol-addon-label">Lưu trữ<span>{{ formatPrice(econtractCatalog.storageUnitPrice) }}/{{ econtractCatalog.storageUnitMB }} MB/{{ econtractCatalog.storagePeriod }}</span></label>
                                                 <div class="kdol-addon-quantity">
                                                     <input id="econtract-storage-count" type="number" min="0" step="1" inputmode="numeric" v-model.number="addonStorageCount" class="kdol-select" aria-label="Số gói lưu trữ bổ sung">
                                                     <span>gói</span>
@@ -1428,7 +1444,7 @@
                                         <div class="kdol-addon-extra kdol-addon-caption">
                                             <p>SMS chung dùng Brandname VNPT eContract / V.eContract. SMS riêng cần nhập đơn giá thực tế, chưa VAT.</p>
                                             <p>eKYC gồm OCR và Face Matching; tính cả lượt ký thành công và không thành công.</p>
-                                            <p>Lưu trữ {{ econtractCatalog.storageYears }} năm, mỗi gói {{ econtractCatalog.storageUnitMB }} MB. Các đơn giá cộng thêm chưa VAT.</p>
+                                            <p>Lưu trữ {{ formatPrice(econtractCatalog.storageUnitPrice) }}/{{ econtractCatalog.storageUnitMB }} MB/{{ econtractCatalog.storagePeriod }}; tổng add-on tính phí lưu trữ 1 tháng. Các đơn giá cộng thêm chưa VAT.</p>
                                             <p>Hỗ trợ USB Token VNPT-CA hoặc ứng dụng VNPT SmartCA; cước chứng thư/chữ ký số tra riêng tại dịch vụ Chữ ký số.</p>
                                             <p>TSA chiết khấu tối đa 30%; vượt phân cấp cần gửi đề xuất kèm cơ sở về Phòng Điều hành để trình Ban KHDN xem xét.</p>
                                         </div>
@@ -2004,7 +2020,7 @@
                                 <input type="checkbox" v-model="includeInternetSetupFee" class="kdol-internet-toggle__input">
                                 <span class="kdol-internet-install-text"><span>{{ internetSetupFee.toLocaleString('en-US') }}đ</span> <span>phí lắp Internet</span></span>
                             </label>
-                            <label class="kdol-internet-toggle" title="Cộng một lần cho gói Internet có Camera, cộng thêm vào phí lắp đặt Internet nếu cùng chọn.">
+                            <label v-if="internetCameraSetupFeeAvailable" class="kdol-internet-toggle" title="Cộng một lần cho gói Internet có Camera, cộng thêm vào phí lắp đặt Internet nếu cùng chọn.">
                                 <input type="checkbox" v-model="includeInternetCameraSetupFee" class="kdol-internet-toggle__input">
                                 <span class="kdol-internet-install-text"><span>{{ internetCameraSetupFee.toLocaleString('en-US') }}đ</span> <span>phí lắp Camera</span></span>
                             </label>
@@ -2693,6 +2709,7 @@
                     addressError: '',
                     addressQuery: '',
                     addressLimit: 50,
+                    addressCopyMessage: '',
                     calculatorEntry: '0',
                     calculatorInThousands: false,
                     calculatorTokens: [],
@@ -3126,8 +3143,11 @@
                 internetTermLabel() {
                     return `${this.internetMonths === 12 ? '12-13' : this.internetMonths} tháng`;
                 },
+                internetCameraSetupFeeAvailable() {
+                    return this.internetMonths < 6;
+                },
                 internetPriceHeading() {
-                    if (this.includeInternetSetupFee || this.includeInternetCameraSetupFee) return `Tổng ${this.internetTermLabel} (đ)`;
+                    if (this.includeInternetSetupFee || (this.internetCameraSetupFeeAvailable && this.includeInternetCameraSetupFee)) return `Tổng ${this.internetTermLabel} (đ)`;
                     return this.internetMonths === 1 ? 'Giá gói (đ/tháng)' : `Giá ${this.internetTermLabel} (đ)`;
                 },
                 internetComparisonOptions() {
@@ -3641,7 +3661,7 @@
             },
             watch: {
                 fiberRenewalQuery() { this.fiberRenewalOpenGroups = {}; },
-                addressQuery() { this.addressLimit = 50; },
+                addressQuery() { this.addressLimit = 50; this.addressCopyMessage = ''; },
                 businessInternetQuery() {
                     this.businessInternetOpenFamilies = {};
                 },
@@ -3971,6 +3991,7 @@
                     this.calculatorWaiting = true;
                 },
                 async openAddressLookup() {
+                    this.addressCopyMessage = '';
                     if (!this.$refs.addressDialog.open) this.$refs.addressDialog.showModal();
                     this.$nextTick(() => this.$refs.addressQueryInput.focus());
                     await this.loadAddressCatalog();
@@ -3992,7 +4013,7 @@
                         if (!window.KDOL_ADDRESSES) {
                             await new Promise((resolve, reject) => {
                                 const script = document.createElement('script');
-                                script.src = 'address-data.js?v=20261118-2';
+                                script.src = 'address-data.js?v=20261208-public-addresses';
                                 script.onload = () => { script.remove(); resolve(); };
                                 script.onerror = () => { script.remove(); reject(new Error('Không tải được dữ liệu')); };
                                 document.head.appendChild(script);
@@ -4008,6 +4029,27 @@
                 },
                 getAddressArea(record) {
                     return window.KDOL_ADDRESS_SEARCH.classify(record);
+                },
+                async copyAddress(record) {
+                    const text = `${record.wardName}, ${record.provinceName}`;
+                    try {
+                        await navigator.clipboard.writeText(text);
+                        this.addressCopyMessage = `Đã sao chép địa chỉ ${record.wardName}.`;
+                    } catch (error) {
+                        this.addressCopyMessage = 'Không sao chép được. Bạn có thể chọn và sao chép địa chỉ trên kết quả.';
+                    }
+                },
+                async copyAddressStreet(record, street) {
+                    const text = [
+                        `${street.streetName}, ${record.wardName}, ${record.provinceName}`,
+                        street.note ? `Ghi chú: ${street.note}` : ''
+                    ].filter(Boolean).join('\n');
+                    try {
+                        await navigator.clipboard.writeText(text);
+                        this.addressCopyMessage = `Đã sao chép ${street.streetName}.`;
+                    } catch (error) {
+                        this.addressCopyMessage = 'Không sao chép được. Bạn có thể chọn và sao chép thông tin trên kết quả.';
+                    }
                 },
                 async fetchData() {
                     try {
@@ -4559,7 +4601,7 @@
                 },
                 calculateInternetTotal(monthlyPrice, hasCamera = false) {
                     const setupFee = this.includeInternetSetupFee ? this.internetSetupFee : 0;
-                    const cameraSetupFee = this.includeInternetCameraSetupFee && hasCamera ? this.internetCameraSetupFee : 0;
+                    const cameraSetupFee = this.internetCameraSetupFeeAvailable && this.includeInternetCameraSetupFee && hasCamera ? this.internetCameraSetupFee : 0;
                     return Math.round(Number(monthlyPrice) * this.internetMonths + setupFee + cameraSetupFee);
                 },
                 formatInternetAmount(monthlyPrice, hasCamera = false) {
@@ -4942,7 +4984,7 @@
                     const parts = [];
                     if (this.addonSmsCount > 0) parts.push('SMS ' + (this.econtractSmsBrand === 'private' ? 'Brandname riêng ' : 'chung VNPT ') + this.addonSmsCount + ' tin × ' + this.formatPrice(this.getEcontractSmsUnitPrice()) + '/tin');
                     if (this.addonEkycCount > 0) parts.push('eKYC ' + this.addonEkycCount + ' lượt (gồm lượt không thành công)');
-                    if (this.addonStorageCount > 0) parts.push('lưu trữ ' + this.addonStorageCount + ' gói 250 MB/10 năm');
+                    if (this.addonStorageCount > 0) parts.push('lưu trữ ' + this.addonStorageCount + ' gói ' + this.econtractCatalog.storageUnitMB + ' MB, ' + this.formatPrice(this.econtractCatalog.storageUnitPrice) + '/gói/' + this.econtractCatalog.storagePeriod + ' (tính 1 tháng)');
                     if (this.econtractTsaAddonPlan) parts.push(this.econtractTsaAddonPlan.duration_text + ' (' + new Intl.NumberFormat('vi-VN').format(this.econtractTsaAddonPlan.quantity) + ' lượt; giảm TSA ' + this.tsaDiscount + '%)');
                     return parts.join('; ');
                 },

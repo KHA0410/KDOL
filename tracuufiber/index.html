@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Tra cứu Fiber | KDOL</title>
+    <link rel="icon" type="image/svg+xml" href="../assets/kdol-icon.svg">
+    <link rel="stylesheet" href="../styles.css?v=20261208-fiber-groups">
+    <script defer src="search.js?v=20261208-groups"></script>
+    <script defer src="app.js?v=20261208-groups"></script>
+</head>
+<body class="kdol-fiber-body">
+    <header class="kdol-fiber-header">
+        <div class="kdol-fiber-header-inner"><span class="kdol-fiber-brand">KDOL</span><span>Thư viện thông tin Fiber</span></div>
+    </header>
+    <main class="kdol-fiber-main">
+        <div class="kdol-fiber-intro">
+            <p class="kdol-fiber-eyebrow">TRA CỨU CẤU HÌNH</p>
+            <h1>Tra cứu thông tin gói Fiber</h1>
+            <p>Xem danh sách theo dòng gói, hoặc tìm tên để tra cứu tốc độ, loại IP và công nghệ.</p>
+        </div>
+        <section class="kdol-fiber-panel" aria-label="Tìm gói Fiber">
+            <form id="fiber-form" class="kdol-fiber-form" role="search">
+                <label class="kdol-fiber-field kdol-fiber-field--query" for="fiber-query">Tên gói
+                    <input id="fiber-query" type="search" placeholder="Ví dụ: Home 1, FiberXtra2, FiberEco…" autocomplete="off" spellcheck="false" aria-describedby="fiber-search-hint">
+                </label>
+                <label class="kdol-fiber-field" for="fiber-ip">Loại IP
+                    <select id="fiber-ip"><option value="">Tất cả</option><option value="static">IP tĩnh</option><option value="dynamic">IP động</option><option value="unknown">Chưa có thông tin</option></select>
+                </label>
+                <label class="kdol-fiber-field" for="fiber-service">Dịch vụ đi kèm
+                    <select id="fiber-service"><option value="">Tất cả</option><option value="mytv">Có MyTV</option><option value="familysafe">Có FamilySafe</option></select>
+                </label>
+                <button class="kdol-fiber-reset" type="reset">Xóa tìm kiếm</button>
+            </form>
+            <div id="fiber-groups" class="kdol-fiber-groups" role="group" aria-label="Nhóm dòng gói" aria-describedby="fiber-groups-hint"></div>
+            <p class="kdol-fiber-group-scroll-hint">Vuốt ngang để xem thêm nhóm.</p>
+            <p id="fiber-groups-hint" class="kdol-fiber-hint">Nhóm và dịch vụ đi kèm được nhận diện theo tên trong nguồn. Số lượng nhóm cập nhật theo tên tìm kiếm, loại IP và dịch vụ đang lọc.</p>
+            <p id="fiber-search-hint" class="kdol-fiber-hint">Có thể nhập có dấu hoặc không dấu. Các cấu hình có thông tin giống hệt nhau được gộp lại.</p>
+            <p id="fiber-catalog-summary" class="kdol-fiber-hint"></p>
+        </section>
+        <aside class="kdol-fiber-notice" aria-label="Phạm vi thông tin">
+            <strong>Thông tin cấu hình để tham khảo</strong>
+            <p>Danh mục chưa có giá cước hoặc xác nhận gói còn được đăng ký mới. Giá trị tốc độ giữ nguyên từ nguồn; nguồn chưa ghi rõ đơn vị. “Tốc độ nguồn” là giá trị bổ sung, không phải kết quả đo và không thay thế thông số tải xuống/lên.</p>
+        </aside>
+        <section class="kdol-fiber-panel" aria-labelledby="fiber-results-heading" aria-busy="true" id="fiber-results">
+            <div class="kdol-fiber-results-heading"><h2 id="fiber-results-heading">Danh sách cấu hình</h2><p id="fiber-status" role="status" aria-live="polite" aria-atomic="true">Đang tải danh mục…</p></div>
+            <div id="fiber-error" class="kdol-fiber-empty" role="alert" hidden><p>Không tải được danh mục. Vui lòng thử lại.</p><button id="fiber-retry" class="kdol-fiber-reset" type="button">Thử lại</button></div>
+            <p id="fiber-empty" class="kdol-fiber-empty" hidden>Không tìm thấy cấu hình phù hợp.</p>
+            <table id="fiber-table" class="kdol-fiber-table" hidden>
+                <caption class="kdol-fiber-sr-only">Các cấu hình gói Fiber phù hợp với tên đang tìm</caption>
+                <thead><tr><th scope="col">Tên gói / cấu hình</th><th scope="col">Tải xuống</th><th scope="col">Tải lên</th><th scope="col">Tốc độ nguồn</th><th scope="col">Loại IP</th><th scope="col">Công nghệ</th></tr></thead>
+                <tbody id="fiber-rows"></tbody>
+            </table>
+            <button id="fiber-more" class="kdol-fiber-more" type="button" hidden>Xem thêm</button>
+        </section>
+        <noscript><p class="kdol-fiber-notice">Vui lòng bật JavaScript để tra cứu danh mục Fiber.</p></noscript>
+    </main>
+</body>
+</html>

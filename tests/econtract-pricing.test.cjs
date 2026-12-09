@@ -191,6 +191,10 @@ test('eContract SaaS/OnPremise limits service and setup separately, leaves add-o
                     assert.ok(app.copied().includes(plan.duration_text));
                     if (serviceDiscount || setupDiscount) assert.ok(app.copied().includes(`giảm dịch vụ ${serviceDiscount}%, khởi tạo/triển khai ${setupDiscount}%`));
                     if (addon.total) assert.ok(app.copied().includes(state.formatPrice(state.totalEcontractAddonWithVat)));
+                    if (addon.storage) {
+                        assert.match(app.copied(), /90\.000\s*đ\/gói\/tháng \(tính 1 tháng\)/);
+                        assert.equal(app.copied().includes('10 năm'), false);
+                    }
                     if (addon.brand === 'private') assert.ok(app.copied().includes('Brandname riêng'));
                     if (onprem) assert.ok(app.copied().includes('Không kèm lưu trữ'));
                     cases++;

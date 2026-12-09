@@ -102,7 +102,7 @@ test('region changes preserve customer needs and resetting restores all regional
     state.internetMonths = 12;
     state.includeInternetSetupFee = true;
     state.includeInternetCameraSetupFee = true;
-    assert.equal(state.calculateInternetTotal(195000, state.internetMatrixRows[0].hasCamera), 2740000);
+    assert.equal(state.calculateInternetTotal(195000, state.internetMatrixRows[0].hasCamera), 2640000);
     state.showInternetFilters = true;
     state.openInternetFilter = 'camera';
     state.toggleInternetFilters();

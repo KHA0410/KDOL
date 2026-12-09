@@ -2,11 +2,11 @@
 (() => {
     const indexes = new WeakMap();
     const normalize = value => String(value ?? '').normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
+        .replace(/[\u0300-\u036f]/g, '').replace(/[đĐÐð]/g, 'd').toLowerCase()
         .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
 
     const administrativeType = /\b(?:phuong|xa|dac khu|thi tran|quan|huyen|thi xa|tinh|thanh pho|tp)\b/;
-    const stripType = value => value.replace(/^(?:phuong|xa|dac khu|thi tran|quan|huyen|thi xa|tinh|thanh pho|tp) /, '');
+    const stripType = value => value.replace(/^(?:phuong|xa|dac khu|thi tran|quan|huyen|thi xa|tinh|thanh pho|tp|duong|pho) /, '');
     const normalizeQuery = value => normalize(value)
         .replace(/\b(?:tp hcm|tphcm|hcm)\b/g, 'ho chi minh')
         .replace(/\bp\s*(\d+)\b/g, 'phuong $1')
@@ -62,6 +62,11 @@
                 record,
                 ward: normalize(record.wardName),
                 name: normalize(record.wardName).replace(/^(phuong|xa|dac khu) /, ''),
+                places: makeFields([record.wardName, record.provinceName]),
+                streets: (record.streets || []).map(street => ({
+                    street,
+                    fields: makeFields([street.streetName, record.wardName, record.provinceName])
+                })),
                 branches: record.origins?.length
                     ? record.origins.map(origin => ({ origin, fields: makeFields([
                         record.wardName, record.provinceName, origin.wardName, origin.districtName, origin.provinceName
@@ -77,9 +82,15 @@
             .map(item => {
                 const codeMatch = numeric && item.codes.some(code => code.startsWith(normalized));
                 const branches = item.branches.filter(branch => codeMatch || matchesNames(branch.fields, normalized));
-                if (!branches.length) return null;
-                const record = item.record.origins?.length && normalized
-                    ? { ...item.record, matchedOrigins: branches.map(branch => branch.origin) } : item.record;
+                // A street hit establishes the NEW ward only. Range notes and
+                // old-address branches must not be used to infer a house number
+                // or an old ward for a street without explicit source mapping.
+                const streetQuery = normalized && !matchesNames(item.places, normalized);
+                const streets = item.streets.filter(({ fields }) => streetQuery && !numeric && matchesNames(fields, normalized));
+                if (!branches.length && !streets.length) return null;
+                let record = item.record.origins?.length && normalized
+                    ? { ...item.record, matchedOrigins: (branches.length ? branches : item.branches).map(branch => branch.origin) } : item.record;
+                if (streets.length) record = { ...record, matchedStreets: streets.map(item => item.street) };
                 return { record, score: !normalized ? 0
                 : item.record.wardCode === normalized || item.record.officialWardCode === normalized ? 4
                 : item.ward === normalized || item.name === normalized ? 3
