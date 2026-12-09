@@ -3,11 +3,22 @@
     'use strict';
     const valid = amount => Number.isFinite(amount) && amount >= 0;
     const make = (key, service, group, name, detail, term, total) => ({ key, service, group, name, detail: String(detail || '').replace(/\s+/g, ' ').trim(), term, total: Math.round(total) });
+    function cleanHomeBenefits(value, speed) {
+        const original = String(value || '').trim();
+        const promotion = /^KM:\s*/i.test(original);
+        let benefits = original.replace(/^KM:\s*/i, '');
+        const leadingSpeed = benefits.match(/^(\d+(?:[.,]\d+)?\s*(?:ULM(?:\s*Mbps)?|Mbps|Gbps))(?=\s*(?:\+|·|$))/i);
+        const normalized = text => String(text || '').replace(/\s+/g, '').toLowerCase();
+        if (leadingSpeed && normalized(leadingSpeed[1]) === normalized(speed)) {
+            benefits = benefits.slice(leadingSpeed[0].length).replace(/^\s*(?:\+|·)\s*/, '');
+        }
+        return (promotion && benefits.trim() ? 'KM: ' : '') + benefits.trim();
+    }
     function offers(state) {
         const out = [];
         for (const row of state.internetMatrixRows || []) for (const [configuration, plan] of Object.entries(row.variants || {})) {
             const total = state.calculateInternetTotal(plan.price, row.hasCamera);
-            if (valid(total)) { out.push(make(`home:${plan.id}:${configuration}:${state.internetMonths}:${state.activeInternetRegion}:${Number(state.includeInternetSetupFee)}:${Number(state.includeInternetCameraSetupFee && state.internetCameraSetupFeeAvailable)}`, 'Internet gia đình', row.bundle === 'cam' ? 'Kèm Camera' : row.bundle === 'tv' ? 'Kèm MyTV' : 'Chỉ Internet', row.name, [row.speed, row.benefitsFull === '_' ? '' : row.benefitsFull].filter(Boolean).join(' · '), `${state.internetRegionName} · ${state.internetTermLabel} · đã gồm VAT${state.includeInternetSetupFee ? ' · gồm phí lắp Internet' : ''}${state.includeInternetCameraSetupFee && state.internetCameraSetupFeeAvailable && row.hasCamera ? ' · gồm phí lắp Camera' : ''}`, total)); Object.assign(out.at(-1), { configuration, speed: row.speed, benefits: row.benefitsFull === '_' ? '' : row.benefitsFull }); }
+            if (valid(total)) { const benefits = cleanHomeBenefits(row.benefitsFull === '_' ? '' : row.benefitsFull, row.speed); out.push(make(`home:${plan.id}:${configuration}:${state.internetMonths}:${state.activeInternetRegion}:${Number(state.includeInternetSetupFee)}:${Number(state.includeInternetCameraSetupFee && state.internetCameraSetupFeeAvailable)}`, 'Internet gia đình', row.bundle === 'cam' ? 'Kèm Camera' : row.bundle === 'tv' ? 'Kèm MyTV' : 'Chỉ Internet', row.name, [row.speed, benefits].filter(Boolean).join(' · '), `${state.internetRegionName} · ${state.internetTermLabel} · đã gồm VAT${state.includeInternetSetupFee ? ' · gồm phí lắp Internet' : ''}${state.includeInternetCameraSetupFee && state.internetCameraSetupFeeAvailable && row.hasCamera ? ' · gồm phí lắp Camera' : ''}`, total)); Object.assign(out.at(-1), { configuration, speed: row.speed, benefits }); }
         }
         for (const row of state.internetMobileRows || []) {
             const total = state.calculateInternetTotal(row.plan.price);
@@ -118,7 +129,7 @@
     const priceConfigurations = group => configurations.filter(([id]) => group.offers.some(offer => offer.configuration === id));
     function tableColumns(group) {
         if (group.service === 'Internet gia đình' && group.label.includes('Kèm di động')) return ['Gói', 'Tốc độ / quyền lợi', 'Giá thanh toán'];
-        if (isHomeMatrix(group)) return ['Gói', 'Tốc độ / tích hợp', ...priceConfigurations(group).map(([, label]) => label)];
+        if (isHomeMatrix(group)) return ['Gói', 'Tốc độ', 'Dịch vụ đi kèm', ...priceConfigurations(group).map(([, label]) => label)];
         if (group.service === 'Internet doanh nghiệp') return ['Gói', 'Tốc độ', 'Quốc tế', 'IP / thiết bị', 'Thanh toán'];
         if (group.service === 'Camera') return ['Gói / thành phần', 'Giá cước', 'Phí lắp', 'Tổng tiền'];
         return ['Gói', 'Thông tin', 'Giá thanh toán'];
@@ -137,27 +148,27 @@
             rows.get(key).offers.push(offer);
         }
         return [...rows.values()].map(row => {
-            const descriptions = row.offers.map(offer => ({ offer, text: [offer.speed, offer.benefits].filter(Boolean).join(' · ') }));
-            const sameDescription = descriptions.every(item => item.text === descriptions[0].text);
-            const sameBenefits = row.offers.every(offer => offer.benefits === row.offers[0].benefits);
-            let detail;
-            if (sameDescription) detail = descriptions[0].text;
-            else if (sameBenefits) detail = row.offers.map(offer => `${configurations.find(([id]) => id === offer.configuration)?.[1] || offer.configuration}: ${offer.speed}`).join('\n') + (row.offers[0].benefits ? '\n' + row.offers[0].benefits : '');
-            else detail = descriptions.map(({ offer, text }) => `${configurations.find(([id]) => id === offer.configuration)?.[1] || offer.configuration}: ${text}`).join('\n');
+            const descriptions = row.offers.map(offer => ({ offer, speed: offer.speed || '', benefits: cleanHomeBenefits(offer.benefits, offer.speed) }));
+            const sameSpeed = descriptions.every(item => item.speed === descriptions[0].speed);
+            const sameBenefits = descriptions.every(item => item.benefits === descriptions[0].benefits);
+            const variant = offer => configurations.find(([id]) => id === offer.configuration)?.[1] || offer.configuration;
+            const speed = sameSpeed ? descriptions[0].speed : descriptions.map(({ offer, speed }) => `${variant(offer)}: ${speed}`).join('\n');
+            const benefits = sameBenefits ? descriptions[0].benefits : descriptions.map(({ offer, benefits }) => `${variant(offer)}: ${benefits || '—'}`).join('\n');
             const prices = priceConfigurations(group).map(([id]) => {
                 const offer = row.offers.find(item => item.configuration === id);
                 return offer ? money(offer.total) : '—';
             });
-            return { ...row, cells: [row.key, detail, ...prices] };
+            return { ...row, cells: [row.key, speed, benefits || '—', ...prices] };
         });
     }
     function columnWidths(group) {
         if (group.service === 'Internet gia đình' && group.label.includes('Kèm di động')) return [250,620,246];
         if (isHomeMatrix(group)) {
             const count = priceConfigurations(group).length;
-            const name = 230, detail = count === 1 ? 620 : count === 2 ? 506 : 436;
-            const price = Math.floor((1116 - name - detail) / count);
-            return [name, detail, ...Array.from({ length: count }, (_, index) => index === count - 1 ? 1116 - name - detail - price * (count - 1) : price)];
+            const name = count === 3 ? 160 : 185, speed = count === 3 ? 145 : 155;
+            const benefits = count === 1 ? 490 : count === 2 ? 390 : 300;
+            const price = Math.floor((1116 - name - speed - benefits) / count);
+            return [name, speed, benefits, ...Array.from({ length: count }, (_, index) => index === count - 1 ? 1116 - name - speed - benefits - price * (count - 1) : price)];
         }
         if (group.service === 'Internet doanh nghiệp') return [220,155,140,285,316];
         if (group.service === 'Camera') return [340,320,240,216];
@@ -215,12 +226,11 @@
         canvas.width = 1240; canvas.height = 1754;
         const ctx = canvas.getContext('2d');
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1240, 1754);
-        ctx.fillStyle = '#07569f'; ctx.fillRect(0, 0, 1240, 148);
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 42px Arial, sans-serif'; ctx.fillText('VNPT  |  BẢNG GIÁ DỊCH VỤ', 62, 88);
-        let y = 205, contactBottom = y;
-        if (contact) { ctx.fillStyle = '#07569f'; ctx.font = 'bold 22px Arial, sans-serif'; ctx.textAlign = 'right'; contactBottom = wrap(ctx, `Liên hệ: ${contact}`, 390, 28, 1178, y, 3); ctx.textAlign = 'left'; }
-        ctx.fillStyle = '#334155'; ctx.font = '25px Arial, sans-serif';
-        if (customer) { y = wrap(ctx, `Khách hàng: ${customer}`, contact ? 650 : 1100, 32, 62, y, 2) + 12; }
+        ctx.fillStyle = '#07569f'; ctx.font = 'bold 32px Arial, sans-serif'; ctx.fillText('BẢNG GIÁ DỊCH VỤ VNPT', 62, 88);
+        let y = 132, contactBottom = 88;
+        if (contact) { ctx.fillStyle = '#07569f'; ctx.font = 'bold 22px Arial, sans-serif'; ctx.textAlign = 'right'; contactBottom = wrap(ctx, `Liên hệ: ${contact}`, 410, 28, 1178, 88, 3); ctx.textAlign = 'left'; }
+        ctx.fillStyle = '#334155'; ctx.font = '22px Arial, sans-serif';
+        if (customer) { y = wrap(ctx, `Khách hàng: ${customer}`, contact ? 650 : 1100, 28, 62, y, 2) + 8; }
         const date = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
         ctx.fillText(`Ngày lập: ${date}`, 62, y); y = Math.max(y + 56, contactBottom + 20);
         for (const group of page) {
@@ -240,8 +250,12 @@
                 ctx.fillStyle = rowIndex % 2 ? '#fff' : '#f8fbff'; ctx.fillRect(62, y, 1116, height);
                 x = 62; ctx.font = '19px Arial, sans-serif';
                 row.cells.forEach((cell, column) => {
-                    ctx.fillStyle = column === headers.length - 1 ? '#07569f' : '#1e293b';
-                    cellLines(ctx, cell, widths[column] - 20).forEach((line, lineIndex) => ctx.fillText(line, x + 10, y + 25 + lineIndex * 24));
+                    const price = isHomeMatrix(group) ? column >= 3 : column === headers.length - 1;
+                    ctx.fillStyle = price ? '#07569f' : '#1e293b';
+                    ctx.font = price || isHomeMatrix(group) && column < 2 ? 'bold 19px Arial, sans-serif' : '19px Arial, sans-serif';
+                    ctx.textAlign = price ? 'right' : 'left';
+                    cellLines(ctx, cell, widths[column] - 20).forEach((line, lineIndex) => ctx.fillText(line, price ? x + widths[column] - 10 : x + 10, y + 25 + lineIndex * 24));
+                    ctx.textAlign = 'left';
                     x += widths[column];
                 });
                 ctx.strokeStyle = '#bdcde2'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(62, y + height + .5); ctx.lineTo(1178, y + height + .5); ctx.stroke();
@@ -261,5 +275,5 @@
         document.body.append(link); link.click(); link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
     }
-    root.KDOL_QUICK_PRICE = Object.freeze({ offers, groups, liveOffer, tableColumns, tableRows, paginate, download });
+    root.KDOL_QUICK_PRICE = Object.freeze({ offers, groups, liveOffer, tableColumns, tableRows, columnWidths, paginate, download });
 })(globalThis);

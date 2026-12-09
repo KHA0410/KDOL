@@ -112,7 +112,8 @@ def verify():
                 expect(dialog).to_be_visible()
                 dialog.get_by_role('button', name='Xem trước').click()
                 expect(dialog.locator('.kdol-quick-page-table thead')).to_contain_text('Mặc định')
-                assert dialog.locator('.kdol-quick-page-table th').count() == 3
+                assert dialog.locator('.kdol-quick-page-table th').count() == 4
+                expect(dialog.locator('.kdol-quick-page-table thead')).to_contain_text('Dịch vụ đi kèm')
                 assert dialog.locator('.kdol-quick-page-table tbody tr').count() == 1
                 dialog.locator('.kdol-quick-page').screenshot(path=ROOT / '.tmp' / ('quick-price-preview-mobile.png' if 'is_mobile' in device else 'quick-price-preview-desktop.png'))
                 with page.expect_download() as home_download:
@@ -126,10 +127,12 @@ def verify():
                     const group = KDOL_QUICK_PRICE.groups(offers)[0];
                     return { columns: KDOL_QUICK_PRICE.tableColumns(group), rows: KDOL_QUICK_PRICE.tableRows(group), pageCount: KDOL_QUICK_PRICE.paginate(offers).length };
                 }""")
-                assert merged['columns'] == ['Gói', 'Tốc độ / tích hợp', 'Mặc định', '+1 Mesh']
+                assert merged['columns'] == ['Gói', 'Tốc độ', 'Dịch vụ đi kèm', 'Mặc định', '+1 Mesh']
                 assert len(merged['rows']) == 1
-                assert merged['rows'][0]['cells'] == ['Home 2', 'Mặc định: 500ULM\n+1 Mesh: 300Mbps\nModem 2 băng tần', '260.000 đ', '265.000 đ']
+                assert merged['rows'][0]['cells'] == ['Home 2', 'Mặc định: 500ULM\n+1 Mesh: 300Mbps', 'Modem 2 băng tần', '260.000 đ', '265.000 đ']
                 assert merged['pageCount'] == 1
+                concise = page.evaluate("""() => KDOL_QUICK_PRICE.tableRows(KDOL_QUICK_PRICE.groups([{ key: 'home-camera', service: 'Internet gia đình', group: 'Kèm Camera', name: 'Home Slay_F', speed: '300ULM', benefits: 'KM: 300ULM + 1 Mesh + 1 Camera Indoor(1 ngày)', term: 'Nội thành · 1 tháng · đã gồm VAT', configuration: '1mesh', total: 215000 }])[0])[0].cells""")
+                assert concise == ['Home Slay_F', '300ULM', 'KM: 1 Mesh + 1 Camera Indoor(1 ngày)', '215.000 đ']
                 with page.expect_download() as merged_download:
                     page.evaluate("""() => {
                         const offers = [

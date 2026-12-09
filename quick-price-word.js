@@ -17,21 +17,25 @@
         if (group.service === 'Camera') return [3000, 2600, 2200, 2280];
         if (group.service === 'Internet gia đình' && group.label.includes('Kèm di động')) return [2500, 5200, 2380];
         if (group.service === 'Internet gia đình') {
-            const name = count === 3 ? 2400 : 2100, detail = count === 3 ? 5400 : count === 4 ? 4500 : 3900;
-            const price = Math.floor((10080 - name - detail) / (count - 2));
-            return [name, detail, ...Array.from({ length: count - 2 }, (_, index) => index === count - 3 ? 10080 - name - detail - price * (count - 3) : price)];
+            const prices = count - 3;
+            const name = prices === 3 ? 1450 : prices === 2 ? 1600 : 1700;
+            const speed = prices === 3 ? 1200 : prices === 2 ? 1300 : 1350;
+            const benefits = prices === 3 ? 2600 : prices === 2 ? 3500 : 4600;
+            const price = Math.floor((10080 - name - speed - benefits) / prices);
+            return [name, speed, benefits, ...Array.from({ length: prices }, (_, index) => index === prices - 1 ? 10080 - name - speed - benefits - price * (prices - 1) : price)];
         }
         return [3000, 4800, 2280];
     }
-    function cell(value, width, { header = false, shade = '', price = false } = {}) {
+    function cell(value, width, { header = false, shade = '', price = false, emphasis = false } = {}) {
         return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${shade ? `<w:shd w:fill="${shade}"/>` : ''}</w:tcPr>`
-            + paragraph(value, { bold: header || price, color: header ? 'FFFFFF' : price ? '07569F' : '1E293B', size: header ? 20 : 21, after: 0 }) + '</w:tc>';
+            + paragraph(value, { bold: header || price || emphasis, color: header ? 'FFFFFF' : price ? '07569F' : '1E293B', size: header ? 20 : 21, align: price ? 'right' : '', after: 0 }) + '</w:tc>';
     }
     function table(group) {
         const columns = root.KDOL_QUICK_PRICE.tableColumns(group), sizes = widths(group), rows = root.KDOL_QUICK_PRICE.tableRows(group);
         const rowXml = (values, index, header = false) => `<w:tr>${header ? '<w:trPr><w:tblHeader/></w:trPr>' : ''}`
             + values.map((value, column) => cell(value, sizes[column], { header, shade: header ? '143672' : index % 2 ? 'FFFFFF' : 'F8FBFF',
-                price: !header && (group.service === 'Internet gia đình' && !group.label.includes('Kèm di động') ? column >= 2 : column === values.length - 1) })).join('') + '</w:tr>';
+                price: !header && (group.service === 'Internet gia đình' && !group.label.includes('Kèm di động') ? column >= 3 : column === values.length - 1),
+                emphasis: !header && group.service === 'Internet gia đình' && !group.label.includes('Kèm di động') && column < 2 })).join('') + '</w:tr>';
         return '<w:tbl><w:tblPr><w:tblW w:w="10080" w:type="dxa"/><w:tblLayout w:type="fixed"/>'
             + '<w:tblCellMar><w:top w:w="85" w:type="dxa"/><w:left w:w="85" w:type="dxa"/><w:bottom w:w="85" w:type="dxa"/><w:right w:w="85" w:type="dxa"/></w:tblCellMar>'
             + '<w:tblBorders><w:top w:val="single" w:sz="4" w:color="BDCDE2"/><w:left w:val="single" w:sz="4" w:color="BDCDE2"/><w:bottom w:val="single" w:sz="4" w:color="BDCDE2"/><w:right w:val="single" w:sz="4" w:color="BDCDE2"/><w:insideH w:val="single" w:sz="4" w:color="BDCDE2"/><w:insideV w:val="single" w:sz="4" w:color="BDCDE2"/></w:tblBorders></w:tblPr>'

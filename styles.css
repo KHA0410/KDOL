@@ -109,9 +109,10 @@
 .kdol-quick-page-number { position: absolute; right: 5%; bottom: 4%; color: var(--kdol-color-primary); font-weight: 700; }
 .kdol-quick-page-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .kdol-quick-page-table th { padding: 0.45em; border: 1px solid #bdcde2; background: #143672; color: white; text-align: left; }
-.kdol-quick-page-table td { padding: 0.45em; border: 1px solid #bdcde2; vertical-align: top; white-space: pre-line; overflow-wrap: anywhere; }
+.kdol-quick-page-table td { padding: 0.45em; border: 1px solid #bdcde2; vertical-align: middle; white-space: pre-line; overflow-wrap: anywhere; }
 .kdol-quick-page-table tr:nth-child(odd) { background: #f8fbff; }
-.kdol-quick-page-table td:last-child { color: var(--kdol-color-primary); font-weight: 700; }
+.kdol-quick-page-table td:last-child, .kdol-quick-page-table--home td:nth-child(n+4) { color: var(--kdol-color-primary); font-weight: 700; text-align: right; }
+.kdol-quick-page-table--home td:first-child, .kdol-quick-page-table--home td:nth-child(2) { font-weight: 700; }
 .kdol-quick-download { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
 .kdol-quick-dialog :is(button, input):focus-visible { outline: 2px solid var(--kdol-color-primary); outline-offset: 2px; }
 .kdol-quick-header-trigger { position: relative; }

@@ -42,9 +42,9 @@
     <script src="transaction-offices.js?v=20261209-wards"></script>
     <script src="address-search.js?v=20261209-wards"></script>
     <script src="quotation-catalog.js"></script>
-    <script src="quick-price.js?v=20261209-contact-style"></script>
-    <script src="quick-price-word.js?v=20261209-contact-style"></script>
-    <link rel="stylesheet" href="styles.css?v=20261209-contact-style">
+    <script src="quick-price.js?v=20261209-benefits-no-speed"></script>
+    <script src="quick-price-word.js?v=20261209-table-readability"></script>
+    <link rel="stylesheet" href="styles.css?v=20261209-table-readability">
 </head>
 <body class="bg-gray-100 h-screen flex flex-col font-sans">
     <div id="app" v-cloak class="flex flex-col h-full overflow-hidden" @click="dismissCalculatorPrice">
@@ -91,7 +91,7 @@
                         <div class="kdol-quick-page-top"><p class="kdol-quick-page-title">BẢNG GIÁ DỊCH VỤ VNPT</p><p v-if="quickPriceContact" class="kdol-quick-page-contact">Liên hệ: {{ quickPriceContact }}</p></div>
                         <p v-if="quickPriceCustomer">Khách hàng: {{ quickPriceCustomer }}</p>
                         <section v-for="group in page" :key="group.key"><h4>{{ group.label }}<small v-if="group.term">{{ group.term }}</small></h4>
-                            <table class="kdol-quick-page-table"><thead><tr><th v-for="heading in getQuickPriceColumns(group)" :key="heading" scope="col">{{ heading }}</th></tr></thead><tbody><tr v-for="row in getQuickPriceRows(group)" :key="row.key"><td v-for="(cell, cellIndex) in row.cells" :key="cellIndex">{{ cell }}</td></tr></tbody></table>
+                            <table class="kdol-quick-page-table" :class="{ 'kdol-quick-page-table--home': group.service === 'Internet gia đình' && !group.label.includes('Kèm di động') }"><colgroup><col v-for="(width, columnIndex) in getQuickPriceColumnWidths(group)" :key="columnIndex" :style="{ width: (width / 1116 * 100) + '%' }"></colgroup><thead><tr><th v-for="heading in getQuickPriceColumns(group)" :key="heading" scope="col">{{ heading }}</th></tr></thead><tbody><tr v-for="row in getQuickPriceRows(group)" :key="row.key"><td v-for="(cell, cellIndex) in row.cells" :key="cellIndex">{{ cell }}</td></tr></tbody></table>
                         </section>
                         <p class="kdol-quick-page-number">Trang {{ index + 1 }}/{{ quickPricePages.length }}</p>
                     </div></div>
@@ -4139,6 +4139,7 @@
                     if (offers.length) this.toggleQuickPriceGroup({ offers });
                 },
                 getQuickPriceColumns(group) { return window.KDOL_QUICK_PRICE.tableColumns(group); },
+                getQuickPriceColumnWidths(group) { return window.KDOL_QUICK_PRICE.columnWidths(group); },
                 getQuickPriceRows(group) { return window.KDOL_QUICK_PRICE.tableRows(group); },
                 getCnttQuickPriceOffer(kind, plan) { return window.KDOL_QUICK_PRICE.liveOffer(this, kind, plan); },
                 async downloadQuickPricePage(index) {
