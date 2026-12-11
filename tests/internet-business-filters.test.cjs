@@ -10,7 +10,7 @@ test('the five business tags combine minimum speeds, static IP and backup needs 
     const original = JSON.stringify(state.internetBusinessCatalog);
     assert.deepEqual(Array.from(state.businessInternetFilterDefinitions, filter => filter.label), ['Tốc độ', 'Quốc tế', 'IP tĩnh', 'Mesh', 'Dự phòng']);
     assert.equal(state.businessInternetFilteredCount, 31);
-    state.businessInternetFilters = { speed: '500', international: '20', internationalKind: 'committed', ip: 'static', mesh: '', backup: 'mobile' };
+    state.businessInternetFilters = { speed: '500', international: '20', ip: 'static', mesh: '', backup: 'mobile' };
     assert.equal(state.businessInternetFilterCount, 4);
     assert.deepEqual(names(state), ['Fiber5', 'Fiber6', 'Fiber7', 'Fiber8']);
     assert.ok(state.businessInternetSections.every(section => state.isBusinessInternetFamilyOpen(section.id)));
@@ -19,20 +19,43 @@ test('the five business tags combine minimum speeds, static IP and backup needs 
     assert.equal(JSON.stringify(state.internetBusinessCatalog), original);
 });
 
-test('international filters distinguish committed and limited bandwidth and exclude unspecified speeds', () => {
+test('international speed filters only match committed bandwidth and restore all plans when cleared', () => {
     const { state } = loadPricing();
     state.businessInternetFilters.international = '20';
-    state.businessInternetFilters.internationalKind = 'limited';
-    assert.deepEqual(names(state), ['FiberXtra2', 'FiberXtra3', 'FiberXtra4', 'FiberXtra5', 'FiberXtra6']);
+    assert.deepEqual(names(state), ['Fiber5', 'Fiber6', 'Fiber7', 'Fiber8', 'FiberVip6', 'FiberVip7', 'FiberVip8', 'FiberVip9']);
     const filter = state.businessInternetFilterDefinitions.find(filter => filter.id === 'international');
+    assert.deepEqual(Array.from(filter.groups, group => group.id), ['international']);
+    assert.ok(filter.groups[0].options.every(option => option.id !== 'limited'));
     assert.equal(state.businessInternetFilterCount, 1);
-    assert.equal(state.getBusinessInternetFilterLabel(filter), 'Giới hạn · Từ 20 Mbps');
-    assert.equal(state.getBusinessInternetFilterLabel(filter, true), 'GH ≥20M');
-    state.businessInternetFilters.international = '';
-    state.businessInternetFilters.internationalKind = 'committed';
+    assert.equal(state.getBusinessInternetFilterLabel(filter), 'Từ 20 Mbps');
+    assert.equal(state.getBusinessInternetFilterLabel(filter, true), '≥20M');
+    state.businessInternetFilters.international = 'committed';
+    assert.equal(state.getBusinessInternetFilterLabel(filter), 'Có cam kết');
+    assert.ok(names(state).includes('FiberS1'));
+    assert.ok(names(state).includes('FiberEco1'));
+    assert.equal(names(state).some(name => /^FiberXtra/.test(name)), false);
     assert.equal(names(state).some(name => /^FiberM/.test(name)), false);
     state.resetBusinessInternetFilters();
     assert.ok(names(state).includes('FiberM1'));
+    assert.ok(names(state).includes('FiberXtra2'));
+    assert.equal(state.businessInternetFilterCount, 0);
+});
+
+test('international commitments reject missing and invalid speeds without changing source data', () => {
+    const { state } = loadPricing();
+    const original = JSON.stringify(state.internetBusinessCatalog);
+    const xtra = state.internetBusinessCatalog.plans.find(plan => plan.name === 'FiberXtra6');
+    const eco = state.internetBusinessCatalog.plans.find(plan => plan.name === 'FiberEco1');
+    assert.equal(state.getBusinessInternetCommittedMbps(xtra), null);
+    assert.equal(state.getBusinessInternetCommittedMbps(eco), 3);
+    state.businessInternetFilters.international = '5';
+    assert.equal(state.matchesBusinessInternetFilters(xtra), false);
+    assert.equal(state.matchesBusinessInternetFilters(eco), false);
+    assert.equal(state.matchesBusinessInternetFilters({ ...eco, internationalMbps: 5 }), true);
+    for (const internationalMbps of [null, undefined, NaN, Infinity, 0, -1, '50']) {
+        assert.equal(state.matchesBusinessInternetFilters({ ...eco, internationalMbps }), false);
+    }
+    assert.equal(JSON.stringify(state.internetBusinessCatalog), original);
 });
 
 test('static IP filtering uses included IPv4 and combines with search, scheme and stopped-plan controls', () => {

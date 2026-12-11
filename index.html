@@ -42,9 +42,9 @@
     <script src="transaction-offices.js?v=20261209-wards"></script>
     <script src="address-search.js?v=20261209-wards"></script>
     <script src="quotation-catalog.js"></script>
-    <script src="quick-price.js?v=20261209-benefits-no-speed"></script>
+    <script src="quick-price.js?v=20261211-committed-international"></script>
     <script src="quick-price-word.js?v=20261209-table-readability"></script>
-    <link rel="stylesheet" href="styles.css?v=20261209-table-readability">
+    <link rel="stylesheet" href="styles.css?v=20261211-business-features-compact">
 </head>
 <body class="bg-gray-100 h-screen flex flex-col font-sans">
     <div id="app" v-cloak class="flex flex-col h-full overflow-hidden" @click="dismissCalculatorPrice">
@@ -2398,12 +2398,14 @@
                                 <thead><tr><th scope="col">Gói</th><th scope="col">Tốc độ</th><th scope="col">Thanh toán · VAT {{ businessInternetVat }}%</th></tr></thead>
                                 <tbody v-for="family in businessInternetSections" :key="family.id">
                                     <tr><th scope="rowgroup" colspan="3" class="kdol-business-family">
-                                        <button type="button" @click="toggleBusinessInternetFamily(family.id); quickPriceFocused = 'business-family:' + family.id" :aria-expanded="isBusinessInternetFamilyOpen(family.id)" :aria-controls="family.plans.map(plan => 'business-plan-' + plan.id).join(' ')" class="kdol-business-family-toggle">
-                                            <span aria-hidden="true">{{ isBusinessInternetFamilyOpen(family.id) ? '▾' : '▸' }}</span>
-                                            <span>{{ family.label }}</span>
-                                            <span class="kdol-business-family-count">{{ family.plans.length }} gói</span>
-                                        </button>
-                                        <button v-if="quickPriceFocused === 'business-family:' + family.id || getQuickPriceGroupOffers('Internet doanh nghiệp', family.label).some(offer => quickPriceSelected[offer.key])" type="button" class="kdol-quick-add" @click="toggleQuickPriceGroup({ offers: getQuickPriceGroupOffers('Internet doanh nghiệp', family.label) })" :aria-label="'Chọn hoặc bỏ chọn toàn bộ ' + family.label + ' vào bảng giá'">{{ getQuickPriceGroupOffers('Internet doanh nghiệp', family.label).every(offer => quickPriceSelected[offer.key]) ? '✓' : '+' }}</button>
+                                        <div class="kdol-business-family-heading">
+                                            <button type="button" :id="'business-family-' + family.id" @click="toggleBusinessInternetFamily(family.id); quickPriceFocused = 'business-family:' + family.id" :aria-expanded="isBusinessInternetFamilyOpen(family.id)" :aria-controls="family.plans.map(plan => 'business-plan-' + plan.id).join(' ')" class="kdol-business-family-toggle">
+                                                <span aria-hidden="true">{{ isBusinessInternetFamilyOpen(family.id) ? '▾' : '▸' }}</span>
+                                                <span>{{ family.label }}</span>
+                                                <span class="kdol-business-family-count">{{ family.plans.length }} gói</span>
+                                            </button>
+                                            <button v-if="quickPriceFocused === 'business-family:' + family.id || getQuickPriceGroupOffers('Internet doanh nghiệp', family.label).some(offer => quickPriceSelected[offer.key])" type="button" class="kdol-quick-add" @click="toggleQuickPriceGroup({ offers: getQuickPriceGroupOffers('Internet doanh nghiệp', family.label) })" :aria-label="'Chọn hoặc bỏ chọn toàn bộ ' + family.label + ' vào bảng giá'">{{ getQuickPriceGroupOffers('Internet doanh nghiệp', family.label).every(offer => quickPriceSelected[offer.key]) ? '✓' : '+' }}</button>
+                                        </div>
                                     </th></tr>
                                     <tr v-for="plan in family.plans" :key="plan.id" :id="'business-plan-' + plan.id" v-show="isBusinessInternetFamilyOpen(family.id)" class="kdol-internet-row kdol-internet-row--home" :class="{ 'kdol-business-stopped': plan.discontinued }">
                                         <th scope="row" class="kdol-business-name">
@@ -2424,7 +2426,7 @@
                                         </th>
                                         <td class="kdol-business-speed">
                                             <strong>{{ new Intl.NumberFormat('vi-VN').format(plan.domesticMbps) }} Mbps<span v-if="plan.maxSessions">/phiên</span></strong>
-                                            <small v-if="plan.internationalMbps !== null">QT <span :class="plan.internationalKind === 'Giới hạn' ? 'kdol-business-speed--limited' : 'kdol-business-speed--committed'">{{ plan.internationalKind.toLowerCase() }}</span>: {{ plan.internationalMbps }} Mbps</small>
+                                            <small v-if="getBusinessInternetCommittedMbps(plan) !== null">QT <span class="kdol-business-speed--committed">cam kết</span>: {{ getBusinessInternetCommittedMbps(plan) }} Mbps</small>
                                             <small v-if="plan.maxSessions">Tối đa {{ plan.maxSessions }} phiên đồng thời</small>
                                         </td>
                                         <td class="kdol-business-price">
@@ -2445,6 +2447,28 @@
                             </table>
                         </div>
                         <p class="kdol-internet-footnote">Giá nguồn chưa VAT; tổng đã cộng các khoản được chọn. Kỳ sử dụng hiển thị theo từng gói.</p>
+                        <section class="kdol-business-features" aria-labelledby="business-features-title">
+                            <h3 id="business-features-title" class="kdol-internet-section-title">Đặc điểm các nhóm gói</h3>
+                            <div class="kdol-table-wrap kdol-business-features-scroll" role="region" aria-labelledby="business-features-title" tabindex="0">
+                                <table class="kdol-business-features-table" role="table" aria-describedby="business-features-note">
+                                    <caption class="sr-only">Đặc điểm nổi bật, cam kết quốc tế, IP WAN tĩnh, Block 8 IPv4 LAN và dự phòng của các nhóm gói Internet doanh nghiệp</caption>
+                                    <colgroup><col class="kdol-business-features-col--group"><col class="kdol-business-features-col--highlights"><col class="kdol-business-features-col--international"><col class="kdol-business-features-col--wan"><col class="kdol-business-features-col--block"><col class="kdol-business-features-col--backup"></colgroup>
+                                    <thead><tr><th scope="col"><span class="kdol-business-feature-full">Nhóm gói</span><span class="kdol-business-feature-short" aria-hidden="true">Nhóm</span></th><th scope="col"><span class="kdol-business-feature-full">Đặc điểm nổi bật</span><span class="kdol-business-feature-short" aria-hidden="true">Đặc điểm</span></th><th scope="col"><span class="kdol-business-feature-full">Cam kết quốc tế</span><span class="kdol-business-feature-short" aria-hidden="true">QT<br>cam kết</span></th><th scope="col"><span class="kdol-business-feature-full">IP WAN tĩnh</span><span class="kdol-business-feature-short" aria-hidden="true">WAN<br>tĩnh</span></th><th scope="col"><span class="kdol-business-feature-full">Block 8 IPv4 LAN</span><span class="kdol-business-feature-short" aria-hidden="true">Block<br>8 IP</span></th><th scope="col"><span class="kdol-business-feature-full">Dự phòng</span><span class="kdol-business-feature-short" aria-hidden="true">Dự phòng</span></th></tr></thead>
+                                    <tbody>
+                                        <tr><th scope="row"><button type="button" class="kdol-business-features-link" @click="scrollToBusinessInternetFamily('eco')">Fiber<wbr>Eco</button></th><td><span class="kdol-business-feature-full">150–500 Mbps</span><span class="kdol-business-feature-short" aria-hidden="true">150–500</span></td><td><span class="kdol-business-feature-full"><strong class="kdol-business-speed--committed">3–16 Mbps</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong class="kdol-business-speed--committed">3–16</strong></span></td><td><span class="kdol-business-feature-full"><strong>FiberEco3–5</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong>Eco<br>3–5</strong></span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td><td><span class="kdol-business-feature-full"><strong>FiberEco5: di động 20 GB</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong>Eco5:<br>20 GB di động</strong></span></td></tr>
+                                        <tr><th scope="row"><button type="button" class="kdol-business-features-link" @click="scrollToBusinessInternetFamily('wifi')">Fiber<wbr>Wifi</button></th><td><span class="kdol-business-feature-full">400–1.000 Mbps<br><strong>1–2 Mesh Wi-Fi 6</strong></span><span class="kdol-business-feature-short" aria-hidden="true">400–1.000<br><strong>1–2 Mesh 6</strong></span></td><td><span class="kdol-business-feature-full"><strong class="kdol-business-speed--committed">2–12 Mbps</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong class="kdol-business-speed--committed">2–12</strong></span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td></tr>
+                                        <tr><th scope="row"><button type="button" class="kdol-business-features-link" @click="scrollToBusinessInternetFamily('pro')">Fiber Pro</button></th><td><span class="kdol-business-feature-full">2.500 Mbps<br><strong>3 Mesh Wi-Fi 6</strong></span><span class="kdol-business-feature-short" aria-hidden="true">2.500<br><strong>3 Mesh 6</strong></span></td><td><span class="kdol-business-feature-full"><strong class="kdol-business-speed--committed">15 Mbps</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong class="kdol-business-speed--committed">15</strong></span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td></tr>
+                                        <tr><th scope="row"><button type="button" class="kdol-business-features-link" @click="scrollToBusinessInternetFamily('s')">Fiber<wbr>S</button></th><td><span class="kdol-business-feature-full">500–1.000 Mbps</span><span class="kdol-business-feature-short" aria-hidden="true">500–1.000</span></td><td><span class="kdol-business-feature-full"><strong class="kdol-business-speed--committed">2–12 Mbps</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong class="kdol-business-speed--committed">2–12</strong></span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td></tr>
+                                        <tr><th scope="row"><button type="button" class="kdol-business-features-link" @click="scrollToBusinessInternetFamily('xtra')">Fiber<wbr>Xtra</button></th><td><span class="kdol-business-feature-full">400–2.000 Mbps</span><span class="kdol-business-feature-short" aria-hidden="true">400–2.000</span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td><td><span class="kdol-business-feature-full"><strong>FiberXtra2–6</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong>Xtra<br>2–6</strong></span></td><td><span class="kdol-business-feature-full"><strong>FiberXtra4–6</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong>Xtra<br>4–6</strong></span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td></tr>
+                                        <tr><th scope="row"><button type="button" class="kdol-business-features-link" @click="scrollToBusinessInternetFamily('on')">Fiber<wbr>On</button></th><td><span class="kdol-business-feature-full">On3 còn cung cấp:<br>600 Mbps</span><span class="kdol-business-feature-short" aria-hidden="true">On3: 600</span></td><td><span class="kdol-business-feature-full"><strong class="kdol-business-speed--committed">12 Mbps</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong class="kdol-business-speed--committed">12</strong></span></td><td><span class="kdol-business-feature-full"><strong>Tất cả</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong>Tất cả</strong></span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td></tr>
+                                        <tr><th scope="row"><button type="button" class="kdol-business-features-link" @click="scrollToBusinessInternetFamily('fiber')">Fiber</button></th><td><span class="kdol-business-feature-full">400–1.000 Mbps<br>Kèm dự phòng di động</span><span class="kdol-business-feature-short" aria-hidden="true">400–1.000</span></td><td><span class="kdol-business-feature-full"><strong class="kdol-business-speed--committed">12–80 Mbps</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong class="kdol-business-speed--committed">12–80</strong></span></td><td><span class="kdol-business-feature-full"><strong>Tất cả</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong>Tất cả</strong></span></td><td><span class="kdol-business-feature-full"><strong>Fiber5–8</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong>Fiber<br>5–8</strong></span></td><td><span class="kdol-business-feature-full"><strong>Di động 20–50 GB</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong>Di động<br>20–50 GB</strong></span></td></tr>
+                                        <tr><th scope="row"><button type="button" class="kdol-business-features-link" @click="scrollToBusinessInternetFamily('vip')">Fiber<wbr>Vip</button></th><td><span class="kdol-business-feature-full">600–2.500 Mbps<br>Kèm đường Fiber dự phòng</span><span class="kdol-business-feature-short" aria-hidden="true">600–2.500</span></td><td><span class="kdol-business-feature-full"><strong class="kdol-business-speed--committed">45–200 Mbps</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong class="kdol-business-speed--committed">45–200</strong></span></td><td><span class="kdol-business-feature-full"><strong>Tất cả</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong>Tất cả</strong></span></td><td><span class="kdol-business-feature-full"><strong>Tất cả</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong>Tất cả</strong></span></td><td><span class="kdol-business-feature-full"><strong>Vip6–7: FiberXtra1<br>Vip8–9: FiberXtra2</strong></span><span class="kdol-business-feature-short" aria-hidden="true"><strong>Vip6–7: Xtra1<br>Vip8–9: Xtra2</strong></span></td></tr>
+                                        <tr><th scope="row"><button type="button" class="kdol-business-features-link" @click="scrollToBusinessInternetFamily('multi')">Fiber<wbr>M</button></th><td><span class="kdol-business-feature-full"><strong>5/15/32 phiên</strong> đồng thời<br>60–80 Mbps mỗi phiên</span><span class="kdol-business-feature-short" aria-hidden="true"><strong>5/15/32 phiên</strong><br>60–80<wbr>/phiên</span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td><td><span class="kdol-business-feature-full">-</span><span class="kdol-business-feature-short" aria-hidden="true">-</span></td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p id="business-features-note" class="kdol-business-features-hint"><span class="kdol-business-feature-full">Thông số tùy gói, áp dụng cho các gói còn cung cấp trong bảng. “Tất cả”: cả nhóm được trang bị; chỉ một số gói có thì ghi tên gói. Tiêu chí quốc tế chỉ xét băng thông cam kết.</span><span class="kdol-business-feature-short" aria-hidden="true">Tốc độ: Mbps. QT: quốc tế. Tên gói có thể lược tiền tố Fiber. Block: 8 IPv4 LAN. Mesh 6: Wi-Fi 6.</span></p>
+                        </section>
                     </template>
                     <p v-else class="kdol-empty-state">Chưa tải được bảng giá Internet doanh nghiệp.</p>
                 </section>
@@ -2876,7 +2900,7 @@
                     businessInternetQuery: '',
                     showBusinessInternetFilters: false,
                     openBusinessInternetFilter: '',
-                    businessInternetFilters: { speed: '', international: '', internationalKind: '', ip: '', mesh: '', backup: '' },
+                    businessInternetFilters: { speed: '', international: '', ip: '', mesh: '', backup: '' },
                     businessIpScheme: 'retail',
                     businessIpQuantities: { '4': 0, '5': 0, '6': 0, '7': 0 },
                     cameraCatalog: window.KDOL_CAMERA || null,
@@ -3202,8 +3226,7 @@
                     return [
                         { id: 'speed', label: 'Tốc độ', groups: [{ id: 'speed', options: speedOptions([100, 150, 300, 500, 1000, 2000, 2500]) }] },
                         { id: 'international', label: 'Quốc tế', groups: [
-                            { id: 'internationalKind', label: 'Loại băng thông', options: [all, { id: 'committed', label: 'Cam kết' }, { id: 'limited', label: 'Giới hạn' }] },
-                            { id: 'international', label: 'Tốc độ tối thiểu', options: speedOptions([5, 10, 20, 50, 100, 200]) }
+                            { id: 'international', label: 'Băng thông quốc tế cam kết', options: [all, { id: 'committed', label: 'Có cam kết', shortLabel: 'Có CK' }, ...speedOptions([5, 10, 20, 50, 100, 200]).slice(1)] }
                         ] },
                         { id: 'ip', label: 'IP tĩnh', groups: [{ id: 'ip', options: [all,
                             { id: 'dynamic', label: 'IP động', shortLabel: 'Động' }, { id: 'static', label: 'Có IP tĩnh', shortLabel: 'Có' },
@@ -4483,6 +4506,31 @@
                     if (!this.internetBusinessCatalog?.families.some(family => family.id === id)) return;
                     this.businessInternetOpenFamilies[id] = !this.isBusinessInternetFamilyOpen(id);
                 },
+                getBusinessInternetCommittedMbps(plan) {
+                    return plan?.internationalKind === 'Cam kết' && Number.isFinite(plan.internationalMbps) && plan.internationalMbps > 0 ? plan.internationalMbps : null;
+                },
+                async scrollToBusinessInternetFamily(id) {
+                    if (!this.internetBusinessCatalog?.families.some(family => family.id === id)) return;
+                    if (!this.businessInternetSections.some(family => family.id === id)) {
+                        this.businessInternetQuery = '';
+                        this.resetBusinessInternetFilters();
+                        if (!this.businessInternetSections.some(family => family.id === id)) this.businessInternetScheme = 'retail';
+                        await this.$nextTick();
+                    }
+                    this.businessInternetOpenFamilies[id] = true;
+                    this.showBusinessInternetFilters = false;
+                    await this.$nextTick();
+                    const target = document.getElementById('business-family-' + id);
+                    const container = target?.closest('.kdol-detail');
+                    if (!container) return;
+                    const toolbar = container.querySelector('.kdol-internet-toolbar');
+                    const padding = parseFloat(getComputedStyle(container).paddingTop) || 0;
+                    const top = container.scrollTop + target.getBoundingClientRect().top - container.getBoundingClientRect().top - padding - (toolbar?.offsetHeight || 0) - 12;
+                    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+                    target.focus({ preventScroll: true });
+                    target.closest('.kdol-table-wrap')?.scrollTo({ left: 0, behavior });
+                    container.scrollTo({ top: Math.max(0, top), behavior });
+                },
                 adjustBusinessIpQuantity(id, step) {
                     if (!this.internetBusinessCatalog?.ipPlans.some(plan => plan.id === id) || ![-1, 1].includes(step)) return;
                     const value = Number(this.businessIpQuantities[id]);
@@ -4536,7 +4584,8 @@
                     if (total === null) return;
                     const scheme = this.internetBusinessCatalog.schemes.find(scheme => scheme.id === this.getBusinessInternetScheme(plan));
                     const parts = [plan.domesticMbps + ' Mbps' + (plan.maxSessions ? '/phiên, tối đa ' + plan.maxSessions + ' phiên đồng thời' : '')];
-                    if (plan.internationalMbps !== null) parts.push('quốc tế ' + plan.internationalKind.toLowerCase() + ' ' + plan.internationalMbps + ' Mbps');
+                    const international = this.getBusinessInternetCommittedMbps(plan);
+                    if (international !== null) parts.push('quốc tế cam kết ' + international + ' Mbps');
                     if (plan.ipv4) parts.push('IPv4: ' + plan.ipv4);
                     if (plan.ipv6) parts.push('IPv6: ' + plan.ipv6);
                     if (plan.mesh && plan.mesh !== 'Không') parts.push('Mesh: ' + plan.mesh);
@@ -4557,15 +4606,12 @@
                     if (!this.showBusinessInternetFilters) this.openBusinessInternetFilter = '';
                 },
                 isBusinessInternetFilterSelected(id) {
-                    return this.businessInternetFilters[id] !== '' || (id === 'international' && this.businessInternetFilters.internationalKind !== '');
+                    return this.businessInternetFilters[id] !== '';
                 },
                 getBusinessInternetFilterLabel(filter, compact = false) {
                     const labels = filter.groups.map(group => {
                         if (!this.businessInternetFilters[group.id]) return '';
                         const option = group.options.find(option => option.id === this.businessInternetFilters[group.id]);
-                        if (compact && group.id === 'internationalKind' && this.businessInternetFilters.international) {
-                            return option?.id === 'committed' ? 'CK' : 'GH';
-                        }
                         return (compact ? option?.shortLabel : '') || option?.label || '';
                     }).filter(Boolean);
                     return labels.join(compact ? ' ' : ' · ') || 'Tất cả';
@@ -4584,17 +4630,16 @@
                     if (trigger) document.getElementById('business-internet-filter-' + trigger)?.focus();
                 },
                 resetBusinessInternetFilters() {
-                    this.businessInternetFilters = { speed: '', international: '', internationalKind: '', ip: '', mesh: '', backup: '' };
+                    this.businessInternetFilters = { speed: '', international: '', ip: '', mesh: '', backup: '' };
                     this.openBusinessInternetFilter = '';
                     this.businessInternetOpenFamilies = {};
                 },
                 matchesBusinessInternetFilters(plan) {
                     const filters = this.businessInternetFilters;
                     if (filters.speed && !(Number(plan.domesticMbps) >= Number(filters.speed))) return false;
-                    if (filters.international && !(typeof plan.internationalMbps === 'number' && plan.internationalMbps >= Number(filters.international))) return false;
-                    if (filters.internationalKind) {
-                        const kind = filters.internationalKind === 'committed' ? 'Cam kết' : 'Giới hạn';
-                        if (plan.internationalMbps === null || plan.internationalMbps === undefined || plan.internationalKind !== kind) return false;
+                    if (filters.international) {
+                        const international = this.getBusinessInternetCommittedMbps(plan);
+                        if (international === null || (filters.international !== 'committed' && !(international >= Number(filters.international)))) return false;
                     }
                     const ipv4 = String(plan.ipv4 || '').trim();
                     if (filters.ip === 'dynamic' && !/động/i.test(ipv4)) return false;

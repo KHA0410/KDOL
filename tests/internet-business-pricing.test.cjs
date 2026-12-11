@@ -234,3 +234,37 @@ test('invalid IP quantities block incomplete quotes, zero/blank means no add-on,
         assert.equal(state.calculateBusinessInternetTotal(plan), 550000);
     }
 });
+
+test('copied quotes and quick price sheets omit Xtra limited bandwidth and retain real commitments', () => {
+    const app = loadPricing(), state = app.state;
+    const snapshot = JSON.stringify(state.internetBusinessCatalog);
+    const xtra = state.internetBusinessCatalog.plans.find(plan => plan.name === 'FiberXtra2');
+    const eco = state.internetBusinessCatalog.plans.find(plan => plan.name === 'FiberEco3');
+    state.executeBusinessInternetCopy(xtra);
+    assert.ok(!app.copied().includes('quốc tế'));
+    state.executeBusinessInternetCopy(eco);
+    assert.ok(app.copied().includes('quốc tế cam kết 6 Mbps'));
+
+    const sandbox = { KDOL_QUOTE_CATALOG: require('../quotation-catalog.js') };
+    require('node:vm').runInNewContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '../quick-price.js'), 'utf8'), sandbox);
+    const offers = sandbox.KDOL_QUICK_PRICE.offers({
+        businessInternetSections: state.businessInternetSections,
+        calculateBusinessInternetTotal: state.calculateBusinessInternetTotal,
+        getBusinessInternetCommittedMbps: state.getBusinessInternetCommittedMbps,
+        getBusinessInternetTermLabel: state.getBusinessInternetTermLabel,
+        businessInternetScheme: state.businessInternetScheme,
+        businessInternetPeriod: state.businessInternetPeriod,
+        businessInternetVat: state.businessInternetVat,
+        businessInternetSelectedScheme: state.businessInternetSelectedScheme,
+        includeBusinessInternetSetup: state.includeBusinessInternetSetup,
+        businessIpSubtotal: state.businessIpSubtotal
+    });
+    const xtraOffer = offers.find(offer => offer.name === 'FiberXtra2');
+    const ecoOffer = offers.find(offer => offer.name === 'FiberEco3');
+    assert.equal(xtraOffer.international, '—');
+    assert.ok(!xtraOffer.detail.includes('quốc tế'));
+    assert.equal(xtraOffer.total, state.calculateBusinessInternetTotal(xtra));
+    assert.equal(ecoOffer.international, '6 Mbps');
+    assert.ok(ecoOffer.detail.includes('6 Mbps quốc tế cam kết'));
+    assert.equal(JSON.stringify(state.internetBusinessCatalog), snapshot);
+});
