@@ -2351,7 +2351,7 @@
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center justify-between gap-2 mt-3">
-                                <label class="kdol-internet-toggle"><input type="checkbox" v-model="includeBusinessInternetSetup" class="kdol-internet-toggle__input"><span>Phí lắp {{ new Intl.NumberFormat('vi-VN').format(Math.round(internetBusinessCatalog.setupPrice * (100 + businessInternetVat) / 100)) }}đ <span class="text-xs text-gray-500">(Gồm VAT)</span></span></label>
+                                <label v-if="businessInternetSetupFeeAvailable" class="kdol-internet-toggle"><input type="checkbox" v-model="includeBusinessInternetSetup" class="kdol-internet-toggle__input"><span>Phí lắp {{ new Intl.NumberFormat('vi-VN').format(Math.round(internetBusinessCatalog.setupPrice * (100 + businessInternetVat) / 100)) }}đ <span class="text-xs text-gray-500">(Gồm VAT)</span></span></label>
                                 <label class="kdol-internet-toggle"><input type="checkbox" v-model="businessInternetShowStopped" class="kdol-internet-toggle__input"><span>Hiện {{ businessInternetStoppedCount }} gói đã dừng</span></label>
                             </div>
                             <div class="kdol-business-tools">
@@ -3206,6 +3206,12 @@
                 },
                 businessInternetSelectedPeriod() {
                     return this.internetBusinessCatalog?.periods.find(period => period.id === this.businessInternetPeriod) || { id: 'monthly', label: '1 tháng' };
+                },
+                businessInternetSetupFeeAvailable() {
+                    return this.businessInternetSelectedPeriod.id === 'monthly';
+                },
+                businessInternetSetupIncluded() {
+                    return this.businessInternetSetupFeeAvailable && this.includeBusinessInternetSetup;
                 },
                 businessInternetSections() {
                     const query = this.businessInternetQuery.trim().toLocaleLowerCase('vi');
@@ -4574,7 +4580,7 @@
                 calculateBusinessInternetTotal(plan) {
                     const price = this.getBusinessInternetBase(plan);
                     if (price === null || this.businessIpSubtotal === null) return null;
-                    const setup = this.includeBusinessInternetSetup ? this.internetBusinessCatalog.setupPrice : 0;
+                    const setup = this.businessInternetSetupIncluded ? this.internetBusinessCatalog.setupPrice : 0;
                     const total = Math.round((price + setup + this.businessIpSubtotal) * (100 + this.businessInternetVat) / 100);
                     return Number.isSafeInteger(total) ? total : null;
                 },
@@ -4594,7 +4600,7 @@
                     const ip = (this.internetBusinessCatalog.ipPlans || []).filter(item => Number(this.businessIpQuantities[item.id]) > 0)
                         .map(item => Number(this.businessIpQuantities[item.id]) + ' × ' + item.name);
                     const extra = [];
-                    if (this.includeBusinessInternetSetup) extra.push('lắp đặt ' + this.formatPrice(this.internetBusinessCatalog.setupPrice) + ' chưa VAT');
+                    if (this.businessInternetSetupIncluded) extra.push('lắp đặt ' + this.formatPrice(this.internetBusinessCatalog.setupPrice) + ' chưa VAT');
                     if (ip.length) extra.push('IP mua thêm (' + (this.businessIpScheme === 'retail' ? 'hiện hành' : 'phân cấp') + '): ' + ip.join('; '));
                     const textToCopy = 'Internet doanh nghiệp VNPT - ' + plan.name + (plan.variantLabel ? ' (' + plan.variantLabel + ')' : '')
                         + ' - ' + this.getBusinessInternetTermLabel(plan) + ', giá ' + scheme.label + ': Tổng thanh toán ' + this.formatPrice(total)

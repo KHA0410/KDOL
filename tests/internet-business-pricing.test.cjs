@@ -12,6 +12,30 @@ const columns = {
 };
 const periods = ['monthly', 'half', 'annual'];
 
+test('switching from monthly to prepaid terms waives setup in totals, copied quotes and quick prices', () => {
+    const app = loadPricing(), state = app.state;
+    const plan = state.internetBusinessCatalog.plans.find(plan => plan.name === 'FiberXtra2');
+    const sandbox = { KDOL_QUOTE_CATALOG: require('../quotation-catalog.js') };
+    require('node:vm').runInNewContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '../quick-price.js'), 'utf8'), sandbox);
+    state.includeBusinessInternetSetup = true;
+    for (const [period, total, setup] of [['monthly', 850000, true], ['half', 3300000, false], ['annual', 6600000, false], ['monthly', 850000, true]]) {
+        state.businessInternetPeriod = period;
+        assert.equal(state.businessInternetSetupFeeAvailable, setup);
+        assert.equal(state.businessInternetSetupIncluded, setup);
+        assert.equal(state.calculateBusinessInternetTotal(plan), total);
+        state.executeBusinessInternetCopy(plan);
+        assert.equal(app.copied().includes('lắp đặt '), setup);
+        const offer = sandbox.KDOL_QUICK_PRICE.offers(state).find(offer => offer.name === plan.name);
+        assert.equal(offer.total, total);
+        assert.equal(offer.term.includes('gồm phí lắp'), setup);
+        state.includeBusinessInternetSetup = false;
+        const withoutSetup = sandbox.KDOL_QUICK_PRICE.offers(state).find(offer => offer.name === plan.name);
+        assert.equal(withoutSetup.total, setup ? 550000 : total);
+        if (!setup) assert.equal(withoutSetup.key, offer.key);
+        state.includeBusinessInternetSetup = true;
+    }
+});
+
 test('new Xtra1.5 prices include VAT exactly once, while Xtra2 keeps its existing prices and discounts', () => {
     const app = loadPricing(), state = app.state;
     const xtra15 = state.internetBusinessCatalog.plans.find(plan => plan.name === 'FiberXtra1.5');
@@ -105,7 +129,7 @@ test('business totals and copied quotes use fixed VAT 10% independently of other
                 continue;
             }
             const [n, d] = fraction(raw);
-            const expected = roundFraction((n + (setup ? 272727n * d : 0n)) * 110n, d * 100n);
+            const expected = roundFraction((n + (setup && period === 'monthly' ? 272727n * d : 0n)) * 110n, d * 100n);
             assert.equal(state.getBusinessInternetScheme(plan), effective);
             assert.equal(state.calculateBusinessInternetTotal(plan), expected, `${plan.name} ${scheme} ${period} VAT ${vat}`);
             state.executeBusinessInternetCopy(plan);
@@ -115,7 +139,7 @@ test('business totals and copied quotes use fixed VAT 10% independently of other
             assert.ok(app.copied().includes(state.getBusinessInternetTermLabel(plan)));
             const schemeLabel = state.internetBusinessCatalog.schemes.find(item => item.id === effective).label;
             assert.ok(app.copied().includes('giá ' + schemeLabel));
-            if (setup) assert.ok(app.copied().includes('lắp đặt '));
+            assert.equal(app.copied().includes('lắp đặt '), setup && period === 'monthly');
             checked++;
         }
     }
@@ -183,7 +207,7 @@ test('static IP purchases are charged once at their independent tariff, with set
             for (const vat of [8, 10]) for (const setup of [false, true]) {
                 state.vatRate = vat; state.includeBusinessInternetSetup = setup;
                 const [n, d] = fraction(raw);
-                const expected = roundFraction((n + BigInt(ip + (setup ? 272727 : 0)) * d) * 110n, d * 100n);
+                const expected = roundFraction((n + BigInt(ip + (setup && period === 'monthly' ? 272727 : 0)) * d) * 110n, d * 100n);
                 assert.equal(state.calculateBusinessInternetTotal(plan), expected);
                 state.executeBusinessInternetCopy(plan);
                 assert.ok(app.copied().includes(state.formatPrice(expected)));
@@ -256,7 +280,7 @@ test('copied quotes and quick price sheets omit Xtra limited bandwidth and retai
         businessInternetPeriod: state.businessInternetPeriod,
         businessInternetVat: state.businessInternetVat,
         businessInternetSelectedScheme: state.businessInternetSelectedScheme,
-        includeBusinessInternetSetup: state.includeBusinessInternetSetup,
+        businessInternetSetupIncluded: state.businessInternetSetupIncluded,
         businessIpSubtotal: state.businessIpSubtotal
     });
     const xtraOffer = offers.find(offer => offer.name === 'FiberXtra2');
